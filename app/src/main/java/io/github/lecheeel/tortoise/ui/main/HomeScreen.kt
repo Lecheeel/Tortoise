@@ -28,6 +28,9 @@ import io.github.lecheeel.tortoise.R
 import io.github.lecheeel.tortoise.ai.model.ModelConfiguration
 import io.github.lecheeel.tortoise.ai.model.ModelRole
 import io.github.lecheeel.tortoise.data.results.AiResult
+import io.github.lecheeel.tortoise.data.settings.StructuredFillMode
+import io.github.lecheeel.tortoise.data.settings.UserPreferences
+import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
 import io.github.lecheeel.tortoise.permission.PermissionState
 import io.github.lecheeel.tortoise.service.MonitorServiceCommands
 import io.github.lecheeel.tortoise.service.VolumeKeyMonitorService
@@ -42,11 +45,14 @@ import io.github.lecheeel.tortoise.ui.models.labelRes
 @Composable
 internal fun HomeScreen(
     permissions: PermissionState?,
+    preferences: UserPreferences,
     models: ModelConfiguration,
     answer: AiResult?,
     navigate: (AppPage) -> Unit
 ) {
-    val ready = permissions?.isReadyForMonitoring == true
+    val xposedStructuredMode = preferences.volumeInputMode == VolumeInputMode.XPOSED &&
+        preferences.structuredFillMode == StructuredFillMode.XPOSED
+    val ready = permissions?.isReadyForMonitoring(preferences.volumeInputMode, preferences.structuredFillMode) == true
     val ref = models.selections[ModelRole.PRIMARY]
     val primary = ref?.let(models::find)
     val needsModel = ready && primary == null
@@ -64,9 +70,9 @@ internal fun HomeScreen(
             }),
                 style = MaterialTheme.typography.headlineMedium, color = Color(0xFFF4F7ED))
             Text(stringResource(when {
-                !ready -> R.string.app_home_setup_caption
+                !ready -> if (xposedStructuredMode) R.string.app_home_xposed_setup_caption else R.string.app_home_setup_caption
                 needsModel -> R.string.app_home_models_empty
-                else -> R.string.app_home_ready_caption
+                else -> if (xposedStructuredMode) R.string.app_home_xposed_ready_caption else R.string.app_home_ready_caption
             }),
                 style = MaterialTheme.typography.bodyLarge, color = Color(0xFFD9E8DB))
             Button(

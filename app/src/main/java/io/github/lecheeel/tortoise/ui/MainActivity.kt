@@ -16,6 +16,7 @@ import io.github.lecheeel.tortoise.ui.design.TortoiseTheme
 import io.github.lecheeel.tortoise.ui.models.ModelSettingsViewModel
 import io.github.lecheeel.tortoise.ui.settings.SettingsViewModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
 
 class MainActivity : ComponentActivity() {
     private lateinit var permissionManager: PermissionManager
@@ -39,11 +40,13 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                shared.permissionState.collect { state ->
-                    if (state?.isReadyForMonitoring == true && !startedForCurrentPermissions) {
+                combine(shared.permissionState, settings.preferences) { state, preferences ->
+                    state?.isReadyForMonitoring(preferences.volumeInputMode, preferences.structuredFillMode) == true
+                }.collect { ready ->
+                    if (ready && !startedForCurrentPermissions) {
                         MonitorServiceCommands.startAutomatically(this@MainActivity)
                         startedForCurrentPermissions = true
-                    } else if (state?.isReadyForMonitoring != true) {
+                    } else if (!ready) {
                         startedForCurrentPermissions = false
                     }
                 }

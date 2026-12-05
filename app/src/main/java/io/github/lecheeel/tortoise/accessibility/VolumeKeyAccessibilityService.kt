@@ -4,15 +4,18 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
 import io.github.lecheeel.tortoise.data.settings.VolumeShortcutAction
 import io.github.lecheeel.tortoise.service.MonitorServiceCommands
-import io.github.lecheeel.tortoise.feedback.VibrationHelper
-import kotlin.jvm.Volatile
+import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
+import io.github.lecheeel.tortoise.service.RootVolumeKeyMonitor
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.jvm.Volatile
+import io.github.lecheeel.tortoise.service.VolumeKeyGestureDetector
 
 /**
  * Accessibility service that monitors volume key shortcuts globally.
@@ -25,23 +28,15 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
     /** Handler for long-press detection. */
     private val keyHandler = Handler(Looper.getMainLooper())
 
-    /** Currently pressed volume key, if any. */
-    private var pressedKeyCode: Int? = null
-
-    /** Whether the current key press already fired its long-press action. */
-    private var longPressHandled = false
-
     /** Pending long-press runnable for the current key press. */
     private var pendingLongPressRunnable: Runnable? = null
+    private val gestures = VolumeKeyGestureDetector()
 
     /** Flag to track if service is properly initialized */
     private var isServiceReady = false
 
-    /** Repository for vibration preferences */
+    /** Repository for shortcut preferences */
     private lateinit var userPreferencesRepository: UserPreferencesRepository
-
-    /** Helper for scene-based haptics */
-    private lateinit var vibrationHelper: VibrationHelper
 
     /**
      * Called when the accessibility service is connected and ready to use.
@@ -52,7 +47,6 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
         Log.i(TAG, "Accessibility service connected")
 
         userPreferencesRepository = UserPreferencesRepository(this)
-        vibrationHelper = VibrationHelper(this, userPreferencesRepository)
         setInstance(this)
         configureService()
         isServiceReady = true
@@ -133,10 +127,15 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
         ) {
             lastVolumeKeyCode = event.keyCode
             consumedVolumeKeyEvents.incrementAndGet()
+            val inputMode = userPreferencesRepository.preferences.value.volumeInputMode
+            if (inputMode == VolumeInputMode.XPOSED) return super.onKeyEvent(event)
+            if (inputMode == VolumeInputMode.ROOT) {
+                return if (RootVolumeKeyMonitor.running) true else super.onKeyEvent(event)
+            }
+            if (inputMode == VolumeInputMode.AUTO && RootVolumeKeyMonitor.running) return true
             if (MonitorServiceCommands.isPaused(this)) {
                 cancelPendingLongPress()
-                pressedKeyCode = null
-                longPressHandled = false
+                gestures.reset()
                 return super.onKeyEvent(event)
             }
             return when (event.action) {
@@ -160,19 +159,15 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
             return true
         }
 
+        val thresholdMs = userPreferencesRepository.preferences.value.volumeLongPressThresholdMs
+        if (!gestures.onDown(event.keyCode, SystemClock.uptimeMillis())) return true
         cancelPendingLongPress()
-
-        pressedKeyCode = event.keyCode
-        longPressHandled = false
-
         val runnable = Runnable {
-            if (pressedKeyCode == event.keyCode && isServiceReady) {
-                longPressHandled = true
-                executeConfiguredVolumeAction(event.keyCode, longPress = true)
-            }
+            if (isServiceReady) gestures.onLongPressTimeout(SystemClock.uptimeMillis(), thresholdMs)
+                ?.let { executeConfiguredVolumeAction(it, longPress = true) }
         }
         pendingLongPressRunnable = runnable
-        keyHandler.postDelayed(runnable, userPreferencesRepository.preferences.value.volumeLongPressThresholdMs)
+        keyHandler.postDelayed(runnable, thresholdMs)
 
         return true
     }
@@ -183,20 +178,8 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
      * @return true if the key is consumed
      */
     private fun handleVolumeKeyUp(event: KeyEvent): Boolean {
-        val wasPressedKey = pressedKeyCode == event.keyCode
         cancelPendingLongPress()
-        pressedKeyCode = null
-
-        if (!wasPressedKey) {
-            return true
-        }
-
-        if (longPressHandled) {
-            longPressHandled = false
-            return true
-        }
-
-        executeConfiguredVolumeAction(event.keyCode, longPress = false)
+        gestures.onUp(event.keyCode)?.let { executeConfiguredVolumeAction(it, longPress = false) }
         return true
     }
 
@@ -216,10 +199,6 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
         Log.i(TAG, "Volume shortcut detected: key=$keyCode, longPress=$longPress, action=$normalized")
 
         if (MonitorServiceCommands.isPaused(this)) return
-        if (normalized == VolumeShortcutAction.SOLVE || normalized == VolumeShortcutAction.QUICK_SOLVE) {
-            vibrationHelper.vibrateCaptureStart()
-        }
-
         MonitorServiceCommands.requestVolumeShortcutAction(this, normalized)
     }
 
@@ -236,6 +215,7 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
         Log.i(TAG, "Accessibility service destroyed")
         isServiceReady = false
         cancelPendingLongPress()
+        gestures.reset()
         if (::userPreferencesRepository.isInitialized) {
             userPreferencesRepository.cleanup()
         }

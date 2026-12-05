@@ -2,6 +2,7 @@ package io.github.lecheeel.tortoise.debug
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import io.github.lecheeel.tortoise.BuildConfig
 import io.github.lecheeel.tortoise.ai.model.ModelGateway
 import io.github.lecheeel.tortoise.ai.model.ModelReference
@@ -13,10 +14,18 @@ import io.github.lecheeel.tortoise.ai.model.ProviderId
 import io.github.lecheeel.tortoise.permission.PermissionChecker
 import io.github.lecheeel.tortoise.accessibility.VolumeKeyAccessibilityService
 import io.github.lecheeel.tortoise.data.results.LatestResultRepository
+import io.github.lecheeel.tortoise.data.questions.QuestionBridgeStore
+import io.github.lecheeel.tortoise.data.results.AiResult
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
+import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
+import io.github.lecheeel.tortoise.data.settings.StructuredFillMode
 import io.github.lecheeel.tortoise.feedback.VibrationHelper
 import io.github.lecheeel.tortoise.service.MonitorServiceCommands
 import io.github.lecheeel.tortoise.service.VolumeKeyMonitorService
+import io.github.lecheeel.tortoise.core.question.AnswerSet
+import io.github.lecheeel.tortoise.core.question.FillReceipt
+import io.github.lecheeel.tortoise.core.question.QuestionProtocol
+import io.github.lecheeel.tortoise.ai.model.toDisplayText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -36,6 +45,7 @@ import kotlinx.serialization.json.putJsonObject
 internal class DebugRoutes(private val context: Context) {
     private val models by lazy { ModelSettingsRepository.get(context) }
     private val results by lazy { LatestResultRepository(context) }
+    private val questionBridge by lazy { QuestionBridgeStore(context) }
     private val preferences by lazy { UserPreferencesRepository(context) }
     private val vibration by lazy { VibrationHelper(context, preferences) }
     private val gateway = ModelGateway()
@@ -45,8 +55,19 @@ internal class DebugRoutes(private val context: Context) {
         when (request.method to request.path) {
             "GET" to "/v1/status" -> ok(status())
             "GET" to "/v1/results" -> ok(results())
+            "DELETE" to "/v1/results/latest" -> clearLatestResult()
+            "DELETE" to "/v1/results/history" -> clearResultHistory()
             "GET" to "/v1/diagnostics/volume" -> ok(volumeDiagnostics())
+            "GET" to "/v1/diagnostics/xposed" -> ok(xposedDiagnostics())
             "POST" to "/v1/diagnostics/volume/trigger" -> triggerVolume(request.body)
+            "PUT" to "/v1/preferences/volume-input-mode" -> setVolumeInputMode(request.body)
+            "PUT" to "/v1/preferences/structured-fill-mode" -> setStructuredFillMode(request.body)
+            "GET" to "/v1/fixture/status" -> ok(fixtureStatus())
+            "POST" to "/v1/fixture/question" -> registerFixtureQuestion(request.body)
+            "POST" to "/v1/fixture/solve" -> solveFixtureQuestion()
+            "POST" to "/v1/fixture/answer" -> simulateFixtureAnswer(request.body)
+            "POST" to "/v1/fixture/receipt" -> recordFixtureReceipt(request.body)
+            "DELETE" to "/v1/fixture/state" -> clearFixtureState()
             "GET" to "/v1/models" -> ok(modelSettings())
             "PUT" to "/v1/models/selection" -> selectModel(Json.decodeFromString<Selection>(request.body))
             "POST" to "/v1/providers/check" -> checkProvider(Json.decodeFromString<ProviderCheck>(request.body).provider)
@@ -79,18 +100,26 @@ internal class DebugRoutes(private val context: Context) {
         put("latestTimestamp", results.latestResult.value?.timestamp ?: 0L)
         put("latestError", results.latestError.value ?: "")
         put("historyCount", results.history.value.size)
+        put("structuredRequestId", results.latestResult.value?.structuredRequestId ?: "")
+        put("fillReceipt", results.latestResult.value?.fillReceiptJson ?: "")
     }
 
     private fun volumeDiagnostics() = buildJsonObject {
         val key = VolumeKeyAccessibilityService.debugKeyEventSnapshot()
+        val xposed = VolumeKeyMonitorService.debugXposedInputSnapshot()
         put("serviceConnected", key.serviceConnected)
         put("receivedKeyEvents", key.received)
         put("receivedVolumeEvents", key.volume)
         put("lastKeyEventAt", key.lastEventAt)
         put("lastVolumeKeyCode", key.lastVolumeKeyCode ?: 0)
+        put("xposedReceivedKeyEvents", xposed.receivedEvents)
+        put("xposedLastKeyCode", xposed.lastKeyCode)
         put("pausedByUser", MonitorServiceCommands.isPaused(context))
         putJsonObject("shortcuts") {
             val prefs = preferences.preferences.value
+            put("inputMode", prefs.volumeInputMode.name)
+            put("rootListenerRunning", io.github.lecheeel.tortoise.service.RootVolumeKeyMonitor.running)
+            put("rootLastAction", io.github.lecheeel.tortoise.service.RootVolumeKeyMonitor.lastAction)
             put("volumeDownClick", prefs.volumeDownClickAction)
             put("volumeDownLongPress", prefs.volumeDownLongPressAction)
             put("volumeUpClick", prefs.volumeUpClickAction)
@@ -100,6 +129,103 @@ internal class DebugRoutes(private val context: Context) {
             put("vibrateOnAiSuccess", prefs.vibrateOnAiSuccess)
             put("vibrateAnswerEnabled", prefs.vibrateAnswerEnabled)
         }
+    }
+
+    private fun xposedDiagnostics() = buildJsonObject {
+        val state = context.getSharedPreferences("xposed_hook_status", Context.MODE_PRIVATE)
+        put("inputMode", preferences.preferences.value.volumeInputMode.name)
+        val storedSystemState = state.getString("system_hook_state", "unknown") ?: "unknown"
+        val hookAt = state.getLong("system_hook_elapsed_ms", 0L)
+        put("systemHookState", if (hookAt > SystemClock.elapsedRealtime()) "stale" else storedSystemState)
+        put("hostHookState", state.getString("host_hook_state", "unknown") ?: "unknown")
+        put("monitorRunning", VolumeKeyMonitorService.isRunning.value)
+        put("pausedByUser", MonitorServiceCommands.isPaused(context))
+    }
+
+    private fun fixtureStatus() = buildJsonObject {
+        val state = questionBridge.snapshot()
+        put("requestId", state.requestId)
+        put("status", state.status)
+        put("question", state.questionJson)
+        put("answer", state.answerJson)
+        put("receipt", state.receiptJson)
+        put("error", state.error)
+    }
+
+    private fun registerFixtureQuestion(body: String): DebugResponse {
+        val question = runCatching { QuestionProtocol.decodeQuestionSet(body) }
+            .getOrElse { return DebugResponse.error(400, "invalid_question_payload") }
+        val registered = questionBridge.register(question)
+        return ok(buildJsonObject {
+            put("requestId", question.requestId)
+            put("registered", registered)
+            put("status", questionBridge.snapshot().status)
+        })
+    }
+
+    private fun solveFixtureQuestion(): DebugResponse {
+        val questionJson = questionBridge.snapshot().questionJson
+        if (questionJson.isBlank()) return DebugResponse.error(409, "fixture_question_not_registered")
+        val accepted = MonitorServiceCommands.requestStructuredQuestion(context, questionJson)
+        return if (accepted) ok(buildJsonObject { put("accepted", true) })
+        else DebugResponse.error(409, "monitor_service_paused")
+    }
+
+    private fun simulateFixtureAnswer(body: String): DebugResponse {
+        val answer = runCatching { QuestionProtocol.decodeAnswerSet(body) }
+            .getOrElse { return DebugResponse.error(400, "invalid_answer_payload") }
+        val state = questionBridge.snapshot()
+        if (state.requestId != answer.requestId || state.questionJson.isBlank()) {
+            return DebugResponse.error(409, "fixture_question_not_registered")
+        }
+        val question = runCatching { QuestionProtocol.decodeQuestionSet(state.questionJson) }
+            .getOrElse { return DebugResponse.error(409, "fixture_question_state_invalid") }
+        if (runCatching { QuestionProtocol.validateAnswerSet(answer, question) }.isFailure) {
+            return DebugResponse.error(422, "fixture_answer_does_not_match_question")
+        }
+        if (!questionBridge.complete(answer.requestId, answer)) return DebugResponse.error(409, "fixture_question_changed")
+        val receiptJson = questionBridge.snapshot().receiptJson.takeIf(String::isNotBlank)
+        results.saveResult(
+            AiResult(
+                answer = answer.toDisplayText(question),
+                timestamp = System.currentTimeMillis(),
+                triggerSource = "debug_fixture_simulation",
+                screenshotPath = "",
+                structuredAnswerJson = QuestionProtocol.encode(answer),
+                structuredRequestId = answer.requestId,
+                fillReceiptJson = receiptJson
+            )
+        )
+        return ok(buildJsonObject { put("requestId", answer.requestId); put("status", questionBridge.snapshot().status) })
+    }
+
+    private fun recordFixtureReceipt(body: String): DebugResponse {
+        val receipt = runCatching { QuestionProtocol.decodeReceipt(body) }
+            .getOrElse { return DebugResponse.error(400, "invalid_fill_receipt") }
+        val saved = questionBridge.saveReceipt(receipt.requestId, receipt)
+        if (!saved) return DebugResponse.error(409, "receipt_request_mismatch")
+        results.attachStructuredReceipt(receipt.requestId, QuestionProtocol.encode(receipt))
+        return ok(buildJsonObject {
+            put("requestId", receipt.requestId)
+            put("status", questionBridge.snapshot().status)
+            put("applied", receipt.applied)
+            put("verified", receipt.verified)
+        })
+    }
+
+    private fun clearLatestResult(): DebugResponse {
+        results.clear()
+        return ok(buildJsonObject { put("cleared", "latest") })
+    }
+
+    private fun clearResultHistory(): DebugResponse {
+        results.clearHistory()
+        return ok(buildJsonObject { put("cleared", "history") })
+    }
+
+    private fun clearFixtureState(): DebugResponse {
+        questionBridge.clear()
+        return ok(buildJsonObject { put("cleared", "fixture") })
     }
 
     private fun triggerVolume(body: String): DebugResponse {
@@ -116,6 +242,24 @@ internal class DebugRoutes(private val context: Context) {
         }
         MonitorServiceCommands.requestVolumeShortcutAction(context, action)
         return ok(buildJsonObject { put("accepted", true); put("action", action) })
+    }
+
+    private fun setVolumeInputMode(body: String): DebugResponse {
+        val name = runCatching { Json.decodeFromString<InputModeUpdate>(body).mode }
+            .getOrElse { return DebugResponse.error(400, "invalid_input_mode") }
+        val mode = VolumeInputMode.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+            ?: return DebugResponse.error(422, "unsupported_input_mode")
+        preferences.setVolumeInputMode(mode)
+        return ok(buildJsonObject { put("inputMode", mode.name) })
+    }
+
+    private fun setStructuredFillMode(body: String): DebugResponse {
+        val name = runCatching { Json.decodeFromString<FillModeUpdate>(body).mode }
+            .getOrElse { return DebugResponse.error(400, "invalid_fill_mode") }
+        val mode = StructuredFillMode.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+            ?: return DebugResponse.error(422, "unsupported_fill_mode")
+        preferences.setStructuredFillMode(mode)
+        return ok(buildJsonObject { put("structuredFillMode", mode.name) })
     }
 
     private fun monitorState() = buildJsonObject {
@@ -183,4 +327,10 @@ internal class DebugRoutes(private val context: Context) {
 
     @Serializable
     private data class VolumeTrigger(val action: String)
+
+    @Serializable
+    private data class InputModeUpdate(val mode: String)
+
+    @Serializable
+    private data class FillModeUpdate(val mode: String)
 }

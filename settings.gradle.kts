@@ -22,3 +22,6 @@ dependencyResolutionManagement {
 rootProject.name = "Tortoise"
 include(":app")
 include(":core:answer")
+include(":core:question")
+include(":fixture:learning")
+include(":xposed")

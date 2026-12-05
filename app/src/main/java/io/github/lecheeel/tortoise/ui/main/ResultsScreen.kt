@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.tortoise.R
 import io.github.lecheeel.tortoise.data.results.AiResult
+import io.github.lecheeel.tortoise.core.question.QuestionProtocol
 import io.github.lecheeel.tortoise.ui.MainSharedViewModel
 import io.github.lecheeel.tortoise.ui.design.NavigationTile
 import io.github.lecheeel.tortoise.ui.design.PageHeading
@@ -66,6 +67,7 @@ internal fun ResultsScreen(
             if (result != null) {
                 SelectionContainer { Text(result.answer.ifBlank { stringResource(R.string.notification_ai_empty_answer_text) },
                     style = MaterialTheme.typography.bodyLarge) }
+                FillReceiptLine(result)
                 Text(formatTime(result.timestamp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(onClick = { copy(result.answer) }, enabled = result.answer.isNotBlank()) {
@@ -94,6 +96,7 @@ internal fun ResultsScreen(
         AlertDialog(onDismissRequest = { selected = null }, title = { Text(formatTime(entry.timestamp)) }, text = {
             Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SelectionContainer { Text(entry.answer) }
+                FillReceiptLine(entry)
                 Text(stringResource(R.string.label_ai_meta, formatTime(entry.timestamp), entry.triggerSource, entry.screenshotPath),
                     style = MaterialTheme.typography.bodyMedium)
             }
@@ -112,6 +115,28 @@ internal fun ResultsScreen(
         }) { Text(stringResource(R.string.button_clear_history)) } },
         dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.app_cancel)) } }
     )
+}
+
+@Composable
+private fun FillReceiptLine(result: AiResult) {
+    val receipt = remember(result.fillReceiptJson) {
+        result.fillReceiptJson?.let { runCatching { QuestionProtocol.decodeReceipt(it) }.getOrNull() }
+    } ?: return
+    Text(
+        stringResource(
+            R.string.app_fill_receipt_summary,
+            receipt.applied,
+            receipt.attempted,
+            receipt.verified
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    if (receipt.failures.isNotEmpty()) {
+        Text(
+            stringResource(R.string.app_fill_receipt_failures, receipt.failures.size),
+            color = MaterialTheme.colorScheme.error
+        )
+    }
 }
 
 @Composable

@@ -7,9 +7,12 @@ import io.github.lecheeel.tortoise.ai.AiProcessingCoordinator
 import io.github.lecheeel.tortoise.ai.model.ModelGateway
 import io.github.lecheeel.tortoise.ai.model.ModelSettingsRepository
 import io.github.lecheeel.tortoise.ai.model.ScreenshotSolver
+import io.github.lecheeel.tortoise.ai.model.StructuredQuestionSolver
+import io.github.lecheeel.tortoise.data.questions.QuestionBridgeStore
 import io.github.lecheeel.tortoise.data.results.LatestResultRepository
 import io.github.lecheeel.tortoise.data.screenshots.FileRepository
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
+import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
 import io.github.lecheeel.tortoise.data.settings.VolumeShortcutAction
 import io.github.lecheeel.tortoise.feedback.VibrationHelper
 import io.github.lecheeel.tortoise.root.RootClipboardHelper
@@ -25,6 +28,7 @@ internal class MonitorActions(context: Context) {
     private lateinit var latestResultRepository: LatestResultRepository
     private lateinit var appContext: Context
     private lateinit var userPreferencesRepository: UserPreferencesRepository
+    private lateinit var vibrationHelper: VibrationHelper
     private val rootInputHelper = RootInputHelper()
 
     init {
@@ -40,6 +44,7 @@ internal class MonitorActions(context: Context) {
         appContext = context.applicationContext
         latestResultRepository = LatestResultRepository(context)
         userPreferencesRepository = UserPreferencesRepository(context)
+        vibrationHelper = VibrationHelper(context, userPreferencesRepository)
         aiProcessingCoordinator = AiProcessingCoordinator(
             context = context.applicationContext,
             models = ModelSettingsRepository.get(context),
@@ -48,7 +53,9 @@ internal class MonitorActions(context: Context) {
             clipboardHelper = RootClipboardHelper(context),
             rootInputHelper = rootInputHelper,
             userPreferences = userPreferencesRepository,
-            vibrationHelper = VibrationHelper(context, userPreferencesRepository)
+            vibrationHelper = vibrationHelper,
+            questionSolver = StructuredQuestionSolver(ModelGateway()),
+            questionBridgeStore = QuestionBridgeStore(context)
         )
         screenshotHelper = ScreenshotHelper(FileRepository(context)).apply {
             setCallback(object : ScreenshotHelper.ScreenshotCallback {
@@ -97,15 +104,28 @@ internal class MonitorActions(context: Context) {
      * Executes a configured volume-key shortcut action.
      */
     fun executeVolumeShortcut(shortcutAction: String) {
-        when (VolumeShortcutAction.normalize(shortcutAction)) {
-            VolumeShortcutAction.SOLVE -> capture(TRIGGER_SOURCE_VOLUME_KEY)
-            VolumeShortcutAction.QUICK_SOLVE -> capture(AiProcessingCoordinator.QUICK_TRIGGER)
+        val normalized = VolumeShortcutAction.normalize(shortcutAction)
+        val useStructuredQuestion = userPreferencesRepository.preferences.value.volumeInputMode == VolumeInputMode.XPOSED
+        if (normalized == VolumeShortcutAction.SOLVE || normalized == VolumeShortcutAction.QUICK_SOLVE) {
+            vibrationHelper.vibrateCaptureStart()
+        }
+        when (normalized) {
+            VolumeShortcutAction.SOLVE -> if (useStructuredQuestion) {
+                aiProcessingCoordinator.solveStructuredQuestion()
+            } else capture(TRIGGER_SOURCE_VOLUME_KEY)
+            VolumeShortcutAction.QUICK_SOLVE -> if (useStructuredQuestion) {
+                aiProcessingCoordinator.solveStructuredQuestion(quick = true)
+            } else capture(AiProcessingCoordinator.QUICK_TRIGGER)
             VolumeShortcutAction.REFILL -> refillLatestAnswer()
             VolumeShortcutAction.REPLAY_HAPTIC -> handleReplayLatestAnswerHapticRequest()
             VolumeShortcutAction.REFILL_AND_REPLAY_HAPTIC -> handleRefillLatestAnswerAndReplayHapticRequest()
             VolumeShortcutAction.CLEAR_INPUT -> handleClearFocusedInputRequest()
             VolumeShortcutAction.NONE -> Log.d(TAG, "Volume shortcut action is none")
         }
+    }
+
+    fun processStructuredQuestion(questionJson: String) {
+        aiProcessingCoordinator.submitStructuredQuestion(questionJson)
     }
 
     /**

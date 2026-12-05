@@ -55,6 +55,8 @@
     <string name="app_home_ready">Ready to capture</string>
     <string name="app_home_setup">Set up screenshot access</string>
     <string name="app_home_ready_caption">Use your configured volume shortcut from the screen you want to solve.</string>
+    <string name="app_home_xposed_ready_caption">Open a supported learning page. The Xposed adapter reads structured questions without a screenshot.</string>
+    <string name="app_home_xposed_setup_caption">Choose Xposed system interception and structured answer filling to use the learning page adapter without accessibility.</string>
     <string name="app_home_setup_caption">Grant the permissions needed to capture and use volume shortcuts.</string>
     <string name="app_home_models">Model setup</string>
     <string name="app_home_models_empty">Choose the models that will read and solve your screenshots.</string>
@@ -75,11 +77,14 @@
     <string name="app_permissions_storage">File access</string>
     <string name="app_permissions_granted">Granted</string>
     <string name="app_permissions_required">Required</string>
+    <string name="app_permissions_optional">Optional for the selected mode</string>
     <string name="app_permissions_checking">Checking…</string>
     <string name="app_permissions_action">Manage</string>
     <string name="app_history_clear_confirm">Clear all saved answers from the history?</string>
     <string name="app_results_empty_desc">Capture a question with your volume shortcut to see the answer here.</string>
     <string name="app_copy_answer">Copy answer</string>
+    <string name="app_fill_receipt_summary">Fields written %1$d/%2$d · read back %3$d</string>
+    <string name="app_fill_receipt_failures">Fields with errors: %1$d</string>
     <string name="app_settings_imported">Knowledge base is ready. Characters: %1$d</string>
     <string name="app_settings_no_document">Upload a plain-text file to use as reference when solving questions.</string>
     <string name="app_settings_document_failed">Could not read the file. Use a non-empty UTF-8 text file up to 100 KB.</string>
@@ -126,4 +131,15 @@
     <string name="models_duplicate_id">This model ID already exists for this provider.</string>
     <string name="app_service_running">Running</string>
     <string name="app_service_stopped">Stopped</string>
+    <string name="settings_volume_input_mode_title">Volume key input mode</string>
+    <string name="settings_volume_input_mode_root">Root input listener</string>
+    <string name="settings_volume_input_mode_auto">Root first, accessibility fallback</string>
+    <string name="settings_volume_input_mode_accessibility">Accessibility key listener</string>
+    <string name="settings_volume_input_mode_xposed">Xposed system interception</string>
+    <string name="settings_volume_input_mode_root_desc">Root reads raw key events. Accessibility is required to suppress the system volume panel.</string>
+    <string name="settings_volume_input_mode_auto_desc">Use Root while it runs, then handle events with accessibility.</string>
+    <string name="settings_volume_input_mode_accessibility_desc">Accessibility reads, handles and consumes volume key events.</string>
+    <string name="settings_volume_input_mode_xposed_desc">The Tortoise API 102 module intercepts volume keys before Android handles them. System scope and a running Tortoise service are required.</string>
+    <string name="settings_xposed_fill_title">Fill structured answers</string>
+    <string name="settings_xposed_fill_desc">Use the Xposed page adapter to update supported question fields and verify their values.</string>
 </resources>

@@ -145,6 +145,22 @@ class LatestResultRepository(context: Context) {
         }
     }
 
+    @Synchronized
+    fun attachStructuredReceipt(requestId: String, receiptJson: String): Boolean {
+        val latest = _latestResult.value?.takeIf { it.structuredRequestId == requestId } ?: return false
+        val updated = latest.copy(fillReceiptJson = receiptJson)
+        val history = _history.value.map { entry ->
+            if (entry.structuredRequestId == requestId) entry.copy(fillReceiptJson = receiptJson) else entry
+        }
+        prefs.edit()
+            .putString(KEY_LATEST_RESULT, json.encodeToString(updated))
+            .putString(KEY_HISTORY, json.encodeToString(ListSerializer(AiResult.serializer()), history))
+            .apply()
+        _latestResult.value = updated
+        _history.value = history
+        return true
+    }
+
     /** Clears a stale error after the state that caused it has been fixed. */
     fun clearErrorIf(error: String) {
         if (_latestError.value != error) return

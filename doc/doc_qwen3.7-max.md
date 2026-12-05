@@ -1,4 +1,6 @@
-## Tortoise 当前模型配置
+## 历史实现参考
+
+本文记录 Tortoise 早期单一 DashScope 集成的模型与提示词约定。当前项目使用 `ModelGateway` 的 OpenAI 兼容接口，本文 Java SDK 示例不是当前实现，也不代表当前代码的默认模型分配。
 
 - 默认视觉模型为 `qwen4-max`，也可选择 `qwen3.6-flash` 或 `qwen3.7-plus`。
 - 深度分析模型只保留 `qwen3.7-max`。
@@ -6,7 +8,6 @@
 - 两阶段模式的第一阶段由所选视觉模型识别文字、公式和图表，再提取题面和已知条件，供第二阶段解题。
 - 两阶段模式：第二阶段 Reasoning Solver 把第一阶段的结构化纯文本题面交给 `qwen3.7-max`，通过 DashScope `Generation` 做深度推理并输出最终答案。
 - `qwen3.7-max` 在当前项目中不接收图片输入，只接收第一阶段输出的文本、可选知识库文本和系统提示词。
-- 当前项目不使用 OpenAI 兼容接口格式，模型调用走 DashScope Java SDK。
 - 最终答案统一协议：
 
 ```text

@@ -15,10 +15,10 @@ val localProperties = Properties().apply {
     }
 }
 
-val releaseStoreFile = localProperties.getProperty("RELEASE_STORE_FILE")
-val releaseStorePassword = localProperties.getProperty("RELEASE_STORE_PASSWORD")
-val releaseKeyAlias = localProperties.getProperty("RELEASE_KEY_ALIAS")
-val releaseKeyPassword = localProperties.getProperty("RELEASE_KEY_PASSWORD")
+val releaseStoreFile = System.getenv("ANDROID_KEYSTORE_PATH") ?: localProperties.getProperty("RELEASE_STORE_FILE")
+val releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: localProperties.getProperty("RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: localProperties.getProperty("RELEASE_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: localProperties.getProperty("RELEASE_KEY_PASSWORD")
 val hasReleaseSigningConfig = listOf(
     releaseStoreFile,
     releaseStorePassword,
@@ -37,10 +37,15 @@ android {
         applicationId = "io.github.lecheeel.tortoise"
         minSdk = 30
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.2.0"
+        versionCode = 5
+        versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
+
     }
 
     signingConfigs {
@@ -56,7 +61,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             if (hasReleaseSigningConfig) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -90,6 +96,7 @@ androidComponents {
 
 dependencies {
     implementation(project(":core:answer"))
+    implementation(project(":core:question"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

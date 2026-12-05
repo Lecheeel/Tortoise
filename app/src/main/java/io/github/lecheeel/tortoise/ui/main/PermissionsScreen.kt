@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import io.github.lecheeel.tortoise.R
 import io.github.lecheeel.tortoise.permission.PermissionManager
 import io.github.lecheeel.tortoise.permission.PermissionState
+import io.github.lecheeel.tortoise.data.settings.StructuredFillMode
+import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
 import io.github.lecheeel.tortoise.service.MonitorServiceCommands
 import io.github.lecheeel.tortoise.ui.design.PageHeading
 import io.github.lecheeel.tortoise.ui.design.Panel
@@ -31,20 +33,42 @@ import io.github.lecheeel.tortoise.ui.design.SectionTitle
 @Composable
 internal fun PermissionsScreen(
     state: PermissionState?,
+    inputMode: VolumeInputMode,
+    fillMode: StructuredFillMode,
     manager: PermissionManager,
     onUpdate: (PermissionState) -> Unit,
     notify: (Int) -> Unit
 ) {
     var granting by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val structuredMode = inputMode == VolumeInputMode.XPOSED && fillMode == StructuredFillMode.XPOSED
     ScreenColumn {
-        PageHeading(stringResource(R.string.settings_permissions_title), stringResource(R.string.app_home_setup_caption))
+        PageHeading(
+            stringResource(R.string.settings_permissions_title),
+            stringResource(
+                if (structuredMode) R.string.app_home_xposed_setup_caption else R.string.app_home_setup_caption
+            )
+        )
         Panel {
-            PermissionRow(R.string.app_permissions_root, state?.hasRootAccess)
-            PermissionRow(R.string.app_permissions_runtime, state?.runtimePermissionsGranted) { manager.ensureCriticalPermissions(onUpdate) }
-            PermissionRow(R.string.app_permissions_accessibility, state?.accessibilityEnabled, manager::openAccessibilitySettings)
+            PermissionRow(R.string.app_permissions_root, state?.hasRootAccess, required = !structuredMode)
+            PermissionRow(
+                R.string.app_permissions_runtime,
+                state?.runtimePermissionsGranted,
+                action = { manager.ensureCriticalPermissions(onUpdate) }
+            )
+            PermissionRow(
+                R.string.app_permissions_accessibility,
+                state?.accessibilityEnabled,
+                manager::openAccessibilitySettings,
+                required = !structuredMode
+            )
             PermissionRow(R.string.app_permissions_battery, state?.ignoringBatteryOptimizations, manager::requestBatteryOptimizationExemption)
-            PermissionRow(R.string.app_permissions_storage, state?.manageExternalStorageGranted, manager::requestAllFilesAccess)
+            PermissionRow(
+                R.string.app_permissions_storage,
+                state?.manageExternalStorageGranted,
+                manager::requestAllFilesAccess,
+                required = !structuredMode
+            )
             Button(onClick = {
                 granting = true
                 manager.autoGrantAllPermissionsWithRoot { ok ->
@@ -70,14 +94,15 @@ internal fun PermissionsScreen(
 }
 
 @Composable
-private fun PermissionRow(label: Int, granted: Boolean?, action: (() -> Unit)? = null) {
+private fun PermissionRow(label: Int, granted: Boolean?, action: (() -> Unit)? = null, required: Boolean = true) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(when (granted) {
-                true -> R.string.app_permissions_granted
-                false -> R.string.app_permissions_required
-                null -> R.string.app_permissions_checking
+            Text(stringResource(when {
+                granted == true -> R.string.app_permissions_granted
+                !required -> R.string.app_permissions_optional
+                granted == false -> R.string.app_permissions_required
+                else -> R.string.app_permissions_checking
             }), color = if (granted == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (action != null) TextButton(onClick = action) {

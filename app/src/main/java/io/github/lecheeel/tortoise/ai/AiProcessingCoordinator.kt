@@ -7,6 +7,11 @@ import io.github.lecheeel.tortoise.ai.model.ModelSettingsRepository
 import io.github.lecheeel.tortoise.ai.model.ProviderException
 import io.github.lecheeel.tortoise.ai.model.ProviderFailure
 import io.github.lecheeel.tortoise.ai.model.ScreenshotSolver
+import io.github.lecheeel.tortoise.ai.model.StructuredQuestionSolver
+import io.github.lecheeel.tortoise.ai.model.toDisplayText
+import io.github.lecheeel.tortoise.core.question.QuestionProtocol
+import io.github.lecheeel.tortoise.data.questions.QuestionBridgeStore
+import io.github.lecheeel.tortoise.data.settings.StructuredFillMode
 import io.github.lecheeel.tortoise.ai.model.messageRes
 import io.github.lecheeel.tortoise.core.answer.AnswerNormalizer
 import io.github.lecheeel.tortoise.data.results.AiResult
@@ -32,7 +37,9 @@ internal class AiProcessingCoordinator(
     private val clipboardHelper: RootClipboardHelper,
     private val rootInputHelper: RootInputHelper,
     private val userPreferences: UserPreferencesRepository,
-    private val vibrationHelper: VibrationHelper
+    private val vibrationHelper: VibrationHelper,
+    private val questionSolver: StructuredQuestionSolver,
+    private val questionBridgeStore: QuestionBridgeStore
 ) {
 
     private val scope = CoroutineScope(
@@ -47,6 +54,19 @@ internal class AiProcessingCoordinator(
     fun submitForAnalysis(file: File, triggerSource: String) {
         Log.i(TAG, "Submitting screenshot for analysis: ${file.name}")
         scope.launch { processScreenshot(file, triggerSource) }
+    }
+
+    fun solveStructuredQuestion(quick: Boolean = false) {
+        val questionJson = questionBridgeStore.snapshot().questionJson
+        if (questionJson.isBlank()) {
+            resultRepository.saveError("当前页面没有读取到结构化题目")
+            return
+        }
+        scope.launch { processStructuredQuestion(questionJson, quick) }
+    }
+
+    fun submitStructuredQuestion(questionJson: String, quick: Boolean = false) {
+        scope.launch { processStructuredQuestion(questionJson, quick) }
     }
 
     fun refillLatestAnswer() {
@@ -129,6 +149,59 @@ internal class AiProcessingCoordinator(
         }
     }
 
+    private suspend fun processStructuredQuestion(questionJson: String, quick: Boolean) {
+        val questions = runCatching { QuestionProtocol.decodeQuestionSet(questionJson) }.getOrElse {
+            resultRepository.saveError("页面题目结构无效")
+            return
+        }
+        questionBridgeStore.markProcessing(questions.requestId)
+        val plan = models.plan(quick) ?: run {
+            val message = context.getString(
+                if (quick) R.string.model_error_quick_required else R.string.model_error_primary_required
+            )
+            questionBridgeStore.fail(questions.requestId, message)
+            resultRepository.saveError(message)
+            return
+        }
+        try {
+            val answer = questionSolver.solve(plan, questions, userPreferences.preferences.value.knowledgeBase)
+            val answerText = answer.toDisplayText(questions)
+            if (!questionBridgeStore.complete(questions.requestId, answer)) {
+                throw ProviderException(ProviderFailure.RESPONSE)
+            }
+            val receiptJson = questionBridgeStore.snapshot().receiptJson.takeIf(String::isNotBlank)
+            resultRepository.saveResult(
+                AiResult(
+                    answer = answerText,
+                    timestamp = System.currentTimeMillis(),
+                    triggerSource = if (quick) "xposed_structured_quick" else "xposed_structured",
+                    screenshotPath = "",
+                    structuredAnswerJson = QuestionProtocol.encode(answer),
+                    structuredRequestId = questions.requestId,
+                    fillReceiptJson = receiptJson
+                )
+            )
+            questionBridgeStore.snapshot().receiptJson.takeIf(String::isNotBlank)?.let { receipt ->
+                resultRepository.attachStructuredReceipt(questions.requestId, receipt)
+            }
+            executeStructuredShortcuts(answerText)
+            vibrationHelper.vibrateAiSuccessWithAnswer(answerText)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ProviderException) {
+            if (questionBridgeStore.snapshot().requestId != questions.requestId) return
+            val message = context.getString(e.kind.messageRes())
+            questionBridgeStore.fail(questions.requestId, message)
+            resultRepository.saveError(message)
+        } catch (e: Exception) {
+            if (questionBridgeStore.snapshot().requestId != questions.requestId) return
+            Log.e(TAG, "Structured question processing failed", e)
+            val message = context.getString(R.string.model_error_processing)
+            questionBridgeStore.fail(questions.requestId, message)
+            resultRepository.saveError(message)
+        }
+    }
+
     /**
      * Compresses image if it exceeds the API size limit.
      * Returns null (and saves error) on failure.
@@ -181,6 +254,14 @@ internal class AiProcessingCoordinator(
         if (prefs.rootInputEnabled) {
             val ok = rootInputHelper.injectTextAsInput(answer)
             if (!ok) Log.w(TAG, "Failed to inject input")
+        }
+    }
+
+    private fun executeStructuredShortcuts(answer: String) {
+        val prefs = userPreferences.preferences.value
+        if (prefs.copyToClipboardEnabled) clipboardHelper.copyToClipboard(answer)
+        if (prefs.rootInputEnabled && prefs.structuredFillMode != StructuredFillMode.XPOSED) {
+            rootInputHelper.injectTextAsInput(answer)
         }
     }
 

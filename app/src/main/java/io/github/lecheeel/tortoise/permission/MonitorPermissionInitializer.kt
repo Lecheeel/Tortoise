@@ -6,10 +6,14 @@ import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
 import io.github.lecheeel.tortoise.root.RootPermissionHelper
+import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
 import java.io.IOException
 
 /** Runs the permission checks after the monitoring service has started in the foreground. */
-internal class MonitorPermissionInitializer(private val context: Context) {
+internal class MonitorPermissionInitializer(
+    private val context: Context,
+    private val inputMode: VolumeInputMode
+) {
 
     private val rootPermissionHelper = RootPermissionHelper(context)
 
@@ -45,7 +49,7 @@ internal class MonitorPermissionInitializer(private val context: Context) {
                 Log.i(TAG, "Checking if permissions need to be granted...")
 
                 val needsGrant = !PermissionChecker.areRuntimePermissionsGranted(context)
-                    || !PermissionChecker.isAccessibilityServiceEnabled(context)
+                    || (inputMode != VolumeInputMode.XPOSED && !PermissionChecker.isAccessibilityServiceEnabled(context))
                     || !PermissionChecker.isBatteryOptimizationIgnored(context)
                     || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
                         && !PermissionChecker.isManageExternalStorageGranted())
@@ -86,7 +90,7 @@ internal class MonitorPermissionInitializer(private val context: Context) {
                 }
             }
 
-            if (!PermissionChecker.isAccessibilityServiceEnabled(context)) {
+            if (inputMode != VolumeInputMode.XPOSED && !PermissionChecker.isAccessibilityServiceEnabled(context)) {
                 Log.d(TAG, "Enabling accessibility service")
                 if (!rootPermissionHelper.enableAccessibilityService()) {
                     allSuccess = false

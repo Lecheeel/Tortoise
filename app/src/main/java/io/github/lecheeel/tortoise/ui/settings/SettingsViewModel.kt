@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.lecheeel.tortoise.data.settings.UserPreferences
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
+import io.github.lecheeel.tortoise.data.settings.StructuredFillMode
+import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
 import io.github.lecheeel.tortoise.feedback.VibrationHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +39,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setRootInputEnabled(enabled: Boolean) {
         viewModelScope.launch { repository.setRootInputEnabled(enabled) }
+    }
+
+    fun setStructuredFillMode(mode: StructuredFillMode) {
+        viewModelScope.launch { repository.setStructuredFillMode(mode) }
+    }
+
+    fun setVolumeInputMode(mode: VolumeInputMode) {
+        viewModelScope.launch { repository.setVolumeInputMode(mode) }
     }
 
     fun setVolumeDownClickAction(action: String) {

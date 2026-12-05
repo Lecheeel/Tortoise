@@ -53,6 +53,8 @@
     <string name="app_home_ready">可以开始截图解题</string>
     <string name="app_home_setup">设置截图权限</string>
     <string name="app_home_ready_caption">切换到需要解题的画面，再按已配置的音量键。</string>
+    <string name="app_home_xposed_ready_caption">打开支持的学习页面，Xposed 适配器会直接读取结构化题目，无需截图。</string>
+    <string name="app_home_xposed_setup_caption">选择 Xposed 系统拦截和结构化答案回填，即可在无障碍服务关闭时使用学习页面适配器。</string>
     <string name="app_home_setup_caption">开启截图所需权限后，即可使用音量键快捷操作。</string>
     <string name="app_home_models">模型配置</string>
     <string name="app_home_models_empty">选择用于识图和作答的模型。</string>
@@ -73,11 +75,14 @@
     <string name="app_permissions_storage">文件访问</string>
     <string name="app_permissions_granted">已授权</string>
     <string name="app_permissions_required">待授权</string>
+    <string name="app_permissions_optional">当前模式无需此权限</string>
     <string name="app_permissions_checking">检查中…</string>
     <string name="app_permissions_action">管理</string>
     <string name="app_history_clear_confirm">清空已保存的解答历史？</string>
     <string name="app_results_empty_desc">使用音量键截取题目，解答将显示在这里。</string>
     <string name="app_copy_answer">复制答案</string>
+    <string name="app_fill_receipt_summary">已写入 %1$d/%2$d 项 · 回读确认 %3$d 项</string>
+    <string name="app_fill_receipt_failures">失败项目：%1$d</string>
     <string name="app_settings_imported">知识库已就绪，%1$d 个字符</string>
     <string name="app_settings_no_document">上传纯文本文件，作为解题参考。</string>
     <string name="app_settings_document_failed">读取失败。请选择不超过 100 KB 的非空 UTF-8 文本文件。</string>
@@ -124,4 +129,15 @@
     <string name="models_duplicate_id">该服务商已有此模型 ID。</string>
     <string name="app_service_running">运行中</string>
     <string name="app_service_stopped">已停止</string>
+    <string name="settings_volume_input_mode_title">音量键接管方式</string>
+    <string name="settings_volume_input_mode_root">Root 输入监听</string>
+    <string name="settings_volume_input_mode_auto">Root 优先，自动回退无障碍</string>
+    <string name="settings_volume_input_mode_accessibility">无障碍按键监听</string>
+    <string name="settings_volume_input_mode_xposed">Xposed 系统拦截</string>
+    <string name="settings_volume_input_mode_root_desc">Root 可读取原始按键，但仍需无障碍服务阻止系统音量面板。</string>
+    <string name="settings_volume_input_mode_auto_desc">Root 监听可用时优先处理，监听退出后由无障碍模式回退。</string>
+    <string name="settings_volume_input_mode_accessibility_desc">由无障碍服务直接读取、处理并消费音量键事件。</string>
+    <string name="settings_volume_input_mode_xposed_desc">由 Tortoise API 102 模块在系统响应前拦截音量键，需要启用系统框架作用域并启动 Tortoise 服务。</string>
+    <string name="settings_xposed_fill_title">结构化答案回填</string>
+    <string name="settings_xposed_fill_desc">通过 Xposed 页面适配器填入支持的题目控件，并回读确认写入值。</string>
 </resources>

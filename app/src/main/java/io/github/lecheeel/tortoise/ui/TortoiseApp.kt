@@ -127,11 +127,14 @@ internal fun TortoiseApp(
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets)) {
             when (page) {
-                AppPage.HOME -> HomeScreen(status, currentModels, answer, go)
+                AppPage.HOME -> HomeScreen(status, preferences, currentModels, answer, go)
                 AppPage.RESULTS -> ResultsScreen(shared, notify, primaryReady)
                 AppPage.SETTINGS -> SettingsScreen(go)
                 AppPage.MODELS -> ModelsScreen(models, preferences, modelProvider) { modelProvider = it }
-                AppPage.PERMISSIONS -> PermissionsScreen(status, permissions, updatePermissions, notify)
+                AppPage.PERMISSIONS -> PermissionsScreen(
+                    status, preferences.volumeInputMode, preferences.structuredFillMode,
+                    permissions, updatePermissions, notify
+                )
                 else -> SettingsDetailScreen(page, settings, preferences)
             }
         }

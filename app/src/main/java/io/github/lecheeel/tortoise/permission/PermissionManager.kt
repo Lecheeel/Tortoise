@@ -1,7 +1,6 @@
 package io.github.lecheeel.tortoise.permission
 
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -11,7 +10,6 @@ import android.provider.Settings
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import io.github.lecheeel.tortoise.root.RootPermissionHelper
 
@@ -30,6 +28,7 @@ class PermissionManager(private val activity: ComponentActivity) {
 
     /** Helper for root permission operations */
     private val rootHelper = RootPermissionHelper(activity)
+    private val rootGrantManager = RootPermissionGrantManager(activity)
 
     /** Handler for posting results to main thread */
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -214,58 +213,18 @@ class PermissionManager(private val activity: ComponentActivity) {
         Log.i(TAG, "Starting auto-grant all permissions via root")
 
         Thread {
-            try {
-                var allSuccess = true
-
-                requiredRuntimePermissions.forEach { permission ->
-                    if (ContextCompat.checkSelfPermission(activity, permission) != PackageManager.PERMISSION_GRANTED) {
-                        Log.d(TAG, "Granting runtime permission: $permission")
-                        if (!rootHelper.grantPermission(permission)) {
-                            allSuccess = false
-                            Log.w(TAG, "Failed to grant: $permission")
-                        }
-                    }
-                }
-
-                if (!PermissionChecker.isAccessibilityServiceEnabled(activity)) {
-                    Log.d(TAG, "Enabling accessibility service")
-                    if (!rootHelper.enableAccessibilityService()) {
-                        allSuccess = false
-                        Log.w(TAG, "Failed to enable accessibility service")
-                    }
-                }
-
-                if (!PermissionChecker.isBatteryOptimizationIgnored(activity)) {
-                    Log.d(TAG, "Disabling battery optimization")
-                    if (!rootHelper.disableBatteryOptimization()) {
-                        allSuccess = false
-                        Log.w(TAG, "Failed to disable battery optimization")
-                    }
-                }
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-                    && !PermissionChecker.isManageExternalStorageGranted()
-                ) {
-                    Log.d(TAG, "Granting MANAGE_EXTERNAL_STORAGE")
-                    if (!rootHelper.grantManageExternalStorage()) {
-                        allSuccess = false
-                        Log.w(TAG, "Failed to grant MANAGE_EXTERNAL_STORAGE")
-                    }
-                }
-
-                val finalSuccess = allSuccess
-                Log.i(TAG, "Auto-grant completed, success: $finalSuccess")
-
-                mainHandler.post {
-                    refreshState()
-                    onComplete(finalSuccess)
-                }
-            } catch (e: SecurityException) {
-                Log.e(TAG, "Auto-grant denied by security policy", e)
-                mainHandler.post { onComplete(false) }
-            } catch (e: java.io.IOException) {
-                Log.e(TAG, "Auto-grant I/O error", e)
-                mainHandler.post { onComplete(false) }
+            val allGranted = try {
+                rootGrantManager.grantMissingPermissions()
+            } catch (error: SecurityException) {
+                Log.e(TAG, "Auto-grant denied by security policy", error)
+                false
+            } catch (error: java.io.IOException) {
+                Log.e(TAG, "Auto-grant I/O error", error)
+                false
+            }
+            mainHandler.post {
+                refreshState()
+                onComplete(allGranted)
             }
         }.start()
     }
@@ -273,28 +232,4 @@ class PermissionManager(private val activity: ComponentActivity) {
     companion object {
         private const val TAG = "PermissionManager"
     }
-}
-
-/**
- * Data class representing the current state of all permissions and settings
- * required for the application to function properly.
- *
- * @property runtimePermissionsGranted Whether all runtime permissions are granted
- * @property accessibilityEnabled Whether the accessibility service is enabled
- * @property ignoringBatteryOptimizations Whether battery optimizations are ignored
- * @property manageExternalStorageGranted Whether MANAGE_EXTERNAL_STORAGE is granted
- * @property hasRootAccess Whether root access is available
- */
-data class PermissionState(
-    val runtimePermissionsGranted: Boolean,
-    val accessibilityEnabled: Boolean,
-    val ignoringBatteryOptimizations: Boolean,
-    val manageExternalStorageGranted: Boolean,
-    val hasRootAccess: Boolean
-) {
-    val isReadyForMonitoring: Boolean
-        get() = runtimePermissionsGranted &&
-                accessibilityEnabled &&
-                manageExternalStorageGranted &&
-                hasRootAccess
 }

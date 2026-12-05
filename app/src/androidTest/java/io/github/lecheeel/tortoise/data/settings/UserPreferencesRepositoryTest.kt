@@ -37,6 +37,7 @@ class UserPreferencesRepositoryTest {
         val reader = UserPreferencesRepository(isolatedContext)
         try {
             val initial = reader.preferences.value
+            assertEquals(VolumeInputMode.ROOT, initial.volumeInputMode)
             assertEquals("qwen3.6-flash", initial.visionModel)
             assertEquals(VolumeShortcutAction.NONE, initial.volumeDownClickAction)
             assertEquals(300L, initial.volumeLongPressThresholdMs)
@@ -45,12 +46,15 @@ class UserPreferencesRepositoryTest {
             instrumentation.runOnMainSync {
                 writer.setVisionModel("qwen3.5-plus")
                 writer.setVolumeLongPressThresholdMs(2000L)
+                writer.setVolumeInputMode(VolumeInputMode.AUTO)
                 writer.setKnowledgeBase("  ")
             }
 
             assertEquals(writer.preferences.value, reader.preferences.value)
             assertEquals("qwen3.7-plus", stored.getString("vision_model", null))
             assertEquals(1500L, stored.getLong("volume_long_press_threshold_ms", 0L))
+            assertEquals(VolumeInputMode.AUTO, reader.preferences.value.volumeInputMode)
+            assertEquals("AUTO", stored.getString("volume_input_mode", null))
             assertNull(stored.getString("knowledge_base", null))
             assertNull(reader.preferences.value.knowledgeBase)
         } finally {

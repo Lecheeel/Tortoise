@@ -1,0 +1,4 @@
+<resources>
+    <string name="module_name">Tortoise System Integration</string>
+    <string name="module_description">System volume key handling and structured learning page adapter.</string>
+</resources>

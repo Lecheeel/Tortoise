@@ -43,6 +43,10 @@
     <!-- Haptic feedback -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <queries>
+        <package android:name="io.github.lecheeel.tortoise.fixture.learning" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -76,6 +80,14 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Volume key monitoring for accessibility screenshot capture" />
         </service>
+
+        <!-- Cross-UID bridge for the system hook and fixture; each call validates its Binder caller. -->
+        <provider
+            android:name=".xposed.XposedBridgeProvider"
+            android:authorities="io.github.lecheeel.tortoise.xposed"
+            android:exported="true"
+            android:grantUriPermissions="false"
+            tools:ignore="ExportedContentProvider" />
 
         <!-- Accessibility Service: Captures volume key events globally -->
         <service

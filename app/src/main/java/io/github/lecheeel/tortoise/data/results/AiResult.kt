@@ -15,5 +15,8 @@ data class AiResult(
     val answer: String,
     val timestamp: Long,
     val triggerSource: String,
-    val screenshotPath: String
+    val screenshotPath: String,
+    val structuredAnswerJson: String? = null,
+    val structuredRequestId: String? = null,
+    val fillReceiptJson: String? = null
 )
