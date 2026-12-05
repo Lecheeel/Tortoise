@@ -1,0 +1,25 @@
+*.iml
+.gradle/
+.kotlin/
+local.properties
+/.idea/
+.DS_Store
+/captures/
+.externalNativeBuild/
+.cxx/
+.cursor
+.cursorrules
+.cursorignore
+*.jks
+*.keystore
+
+# 构建产物和本地输出
+build/
+/app/release/
+/app/debug/
+/app/release-signed.apk
+/app/release-unsigned.apk
+/app/debug-signed.apk
+/app/debug-unsigned.apk
+/app/temp/
+/app/logs/

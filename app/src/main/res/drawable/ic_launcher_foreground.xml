@@ -1,0 +1,63 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Rounded rectangle frame (screen/vision frame) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeAlpha="0.9"
+        android:pathData="M35,30 L73,30 Q78,30 78,35 L78,73 Q78,78 73,78 L35,78 Q30,78 30,73 L30,35 Q30,30 35,30 Z"/>
+
+    <!-- 8-point star (AI spark/insight symbol) -->
+    <!-- Center point is at (54, 54) -->
+
+    <!-- Vertical spike (top) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,24 L56,50 L54,54 L52,50 Z"/>
+
+    <!-- Vertical spike (bottom) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,84 L56,58 L54,54 L52,58 Z"/>
+
+    <!-- Horizontal spike (left) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,54 L50,56 L54,54 L50,52 Z"/>
+
+    <!-- Horizontal spike (right) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M84,54 L58,56 L54,54 L58,52 Z"/>
+
+    <!-- Diagonal spike (top-left to bottom-right) upper -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M33,33 L51,51 L54,54 L51,57 Z"/>
+
+    <!-- Diagonal spike (top-left to bottom-right) lower -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M75,75 L57,57 L54,54 L57,51 Z"/>
+
+    <!-- Diagonal spike (top-right to bottom-left) upper -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M75,33 L57,51 L54,54 L51,51 Z"/>
+
+    <!-- Diagonal spike (top-right to bottom-left) lower -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M33,75 L51,57 L54,54 L57,57 Z"/>
+
+    <!-- Central bright core -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,54 m-4,0 a4,4 0 1,1 8,0 a4,4 0 1,1 -8,0"/>
+
+</vector>

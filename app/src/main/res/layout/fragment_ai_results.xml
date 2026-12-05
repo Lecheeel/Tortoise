@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- Compact gradient header -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/bg_hero_gradient"
+            android:paddingHorizontal="@dimen/space_xxl"
+            android:paddingTop="40dp"
+            android:paddingBottom="@dimen/space_xxl">
+
+            <com.google.android.material.textview.MaterialTextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/nav_ai"
+                android:textColor="@color/white"
+                android:textSize="26sp"
+                android:textStyle="bold"
+                android:fontFamily="sans-serif-medium" />
+
+            <com.google.android.material.textview.MaterialTextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="@color/hero_subtitle"
+                android:textSize="13sp"
+                android:layout_marginTop="4dp"
+                style="@style/TextAppearance.Material3.BodyMedium" />
+        </LinearLayout>
+
+        <!-- Cards container -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/space_lg"
+            android:paddingTop="@dimen/space_xl">
+
+            <!-- Latest Answer Card -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/space_md"
+                app:cardCornerRadius="@dimen/corner_large"
+                app:cardElevation="@dimen/elevation_none"
+                app:strokeWidth="1dp"
+                app:strokeColor="@color/card_stroke">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="@dimen/space_xl">
+
+                    <!-- Section title with accent bar -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:layout_marginBottom="@dimen/space_md">
+
+                        <View
+                            android:layout_width="4dp"
+                            android:layout_height="20dp"
+                            android:background="@color/accent_bar"
+                            android:layout_marginEnd="10dp" />
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/label_ai_latest"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textStyle="bold"
+                            style="@style/TextAppearance.Material3.TitleMedium" />
+                    </LinearLayout>
+
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/textLatestAnswer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/ai_results_placeholder"
+                        android:textIsSelectable="true"
+                        android:lineSpacingExtra="5dp"
+                        style="@style/TextAppearance.Material3.BodyMedium" />
+
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/textLatestMeta"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_sm"
+                        android:textColor="@color/text_secondary"
+                        style="@style/TextAppearance.Material3.BodySmall" />
+
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/textLatestError"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/error"
+                        android:visibility="gone"
+                        android:layout_marginTop="@dimen/space_xs"
+                        style="@style/TextAppearance.Material3.BodySmall" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginTop="@dimen/space_lg">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/buttonCopyLatest"
+                            style="@style/Widget.Tortoise.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="@dimen/button_height_compact"
+                            android:layout_weight="1"
+                            android:text="@string/button_copy_latest"
+                            android:textSize="12sp"
+                            app:cornerRadius="@dimen/corner_xl" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/buttonClearLatest"
+                            style="@style/Widget.Tortoise.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="@dimen/button_height_compact"
+                            android:layout_weight="1"
+                            android:layout_marginStart="@dimen/space_sm"
+                            android:text="@string/button_clear_latest"
+                            android:textSize="12sp"
+                            app:cornerRadius="@dimen/corner_xl" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/buttonClearHistory"
+                            style="@style/Widget.Tortoise.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="@dimen/button_height_compact"
+                            android:layout_weight="1"
+                            android:layout_marginStart="@dimen/space_sm"
+                            android:text="@string/button_clear_history"
+                            android:textSize="12sp"
+                            app:cornerRadius="@dimen/corner_xl" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- History section header -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="@dimen/space_sm"
+                android:layout_marginBottom="@dimen/space_sm">
+
+                <View
+                    android:layout_width="4dp"
+                    android:layout_height="20dp"
+                    android:background="@color/accent_bar"
+                    android:layout_marginEnd="10dp" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/label_ai_history"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textStyle="bold"
+                    style="@style/TextAppearance.Material3.TitleMedium" />
+            </LinearLayout>
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/textHistoryEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/text_history_empty"
+                android:textAlignment="center"
+                android:paddingVertical="@dimen/space_section"
+                android:textColor="@color/text_hint"
+                android:visibility="gone"
+                style="@style/TextAppearance.Material3.BodyMedium" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/historyRecyclerView"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingBottom="@dimen/space_xxl"
+                android:clipToPadding="false"
+                android:nestedScrollingEnabled="false" />
+        </LinearLayout>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

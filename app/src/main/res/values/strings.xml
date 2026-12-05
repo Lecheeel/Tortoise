@@ -1,0 +1,170 @@
+<resources>
+    <string name="app_name" translatable="false">Tortoise</string>
+
+    <!-- Notification -->
+    <string name="notification_channel_monitor_name">音量监听</string>
+    <string name="notification_channel_monitor_description">保活</string>
+    <string name="notification_channel_result_name">结果</string>
+    <string name="notification_channel_result_description">捕获结果通知</string>
+
+    <string name="notification_monitor_title">Volume monitoring</string>
+    <string name="notification_monitor_text">保活</string>
+
+    <string name="notification_success_title">截图已捕获</string>
+    <string name="notification_success_text">已保存至 %1$s</string>
+    <string name="notification_failed_title">截图失败</string>
+    <string name="notification_failed_text">%1$s</string>
+
+    <string name="notification_ai_result_title">AI解答完成</string>
+    <string name="notification_ai_clipboard_success">已复制到剪贴板</string>
+    <string name="notification_ai_clipboard_failed">剪贴板复制失败，点击查看</string>
+    <string name="notification_ai_result_action">打开应用</string>
+    <string name="notification_ai_result_source">来源: %1$s</string>
+    <string name="notification_ai_empty_answer_title">未找到答案</string>
+    <string name="notification_ai_empty_answer_text">未能识别到有效答案</string>
+
+    <!-- UI Strings -->
+    <string name="button_auto_grant_root">自动授予全部权限(Root)</string>
+    <string name="button_refresh_status">刷新状态</string>
+    <string name="button_request_permissions">请求运行时权限</string>
+    <string name="button_accessibility_settings">打开无障碍设置</string>
+    <string name="button_battery_optimization">禁用电池优化</string>
+    <string name="button_file_access">授予全部文件访问权限</string>
+    <string name="button_start_service">启动服务</string>
+    <string name="button_stop_service">停止服务</string>
+    <string name="button_test_screenshot">测试截图</string>
+
+    <string name="status_initializing">正在初始化权限检查…</string>
+    <string name="status_root_access">Root访问: %1$s</string>
+    <string name="status_permissions_granted">运行时权限: %1$s</string>
+    <string name="status_accessibility_enabled">无障碍服务: %1$s</string>
+    <string name="status_battery_ignored">已忽略电池优化: %1$s</string>
+    <string name="status_storage_granted">全部文件访问: %1$s</string>
+    <string name="status_service_running">服务运行中: %1$s</string>
+    <string name="status_ready">准备就绪</string>
+    <string name="status_not_ready">部分权限缺失</string>
+
+    <string name="toast_auto_grant_success">通过root成功授予所有权限</string>
+    <string name="toast_auto_grant_failed">部分权限授予失败，请查看日志</string>
+    <string name="toast_screenshot_requested">已请求截图捕获</string>
+    <string name="toast_ai_copied">答案已复制</string>
+    <string name="toast_ai_copy_failed">复制失败，请重试</string>
+    <string name="toast_history_cleared">历史记录已清空</string>
+
+    <string name="value_yes">是</string>
+    <string name="value_no">否</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">首页</string>
+    <string name="nav_permissions">设置</string>
+    <string name="nav_ai">AI结果</string>
+
+    <!-- Home Screen -->
+    <string name="label_status_card_title">状态总览</string>
+    <string name="label_service_card_title">服务控制</string>
+
+    <!-- AI Results -->
+    <string name="label_ai_latest">最新解答</string>
+    <string name="label_ai_history">历史记录</string>
+    <string name="label_ai_meta">时间：%1$s\n来源：%2$s\n截图：%3$s</string>
+    <string name="label_ai_error">错误：%1$s</string>
+    <string name="button_copy_latest">复制最新</string>
+    <string name="button_clear_latest">清除当前</string>
+    <string name="button_clear_history">清空历史</string>
+    <string name="ai_results_placeholder">暂无结果</string>
+    <string name="text_history_empty">暂无历史记录</string>
+
+    <!-- Settings -->
+    <string name="settings_title">设置</string>
+    <string name="settings_home_desc">选择一个分类进入详细设置</string>
+    <string name="settings_category_output_title">输出方式</string>
+    <string name="settings_category_output_desc">复制、回填与输入行为</string>
+    <string name="settings_category_volume_title">音量键快捷操作</string>
+    <string name="settings_category_volume_desc">点按、长按与组合动作</string>
+    <string name="settings_category_vibration_title">震动反馈</string>
+    <string name="settings_category_vibration_desc">开始识别、完成反馈与答案震感</string>
+    <string name="settings_category_ai_model_title">AI 模型</string>
+    <string name="settings_category_ai_model_desc">视觉模型与二阶段推理</string>
+    <string name="settings_category_knowledge_title">知识库</string>
+    <string name="settings_category_knowledge_desc">上传或清除 txt 知识库</string>
+    <string name="settings_category_about_title">关于</string>
+    <string name="settings_category_about_desc">版本与应用信息</string>
+    <string name="settings_shortcuts_title">输出方式</string>
+    <string name="settings_clipboard_title">复制到剪贴板</string>
+    <string name="settings_clipboard_desc">AI分析完成后自动复制结果</string>
+    <string name="settings_root_input_title">Inject via accessibility service</string>
+    <string name="settings_root_input_desc">ACTION_SET_TEXT</string>
+    <string name="settings_vibration_title">振动反馈</string>
+    <string name="settings_vibration_master_title">启用振动反馈</string>
+    <string name="settings_vibration_master_desc">在开始识别和 AI 完成时提供振动提示</string>
+    <string name="settings_vibration_hint">振动强度受设备系统限制，实际效果可能与设置不完全一致。</string>
+    <string name="settings_vibration_capture_title">开始识别时振动</string>
+    <string name="settings_vibration_capture_desc">音量键触发识别时立即振动一次</string>
+    <string name="settings_vibration_success_title">AI 完成时振动</string>
+    <string name="settings_vibration_success_desc">AI 得到有效答案并完成保存与输出步骤后振动一次</string>
+    <string name="settings_vibration_answer_title">答案震感</string>
+    <string name="settings_vibration_answer_desc">A-F 选项按字母序分组震动，音量上键可回放最新答案震感</string>
+    <string name="settings_vibration_capture_amplitude_value">开始识别强度：%1$d</string>
+    <string name="settings_vibration_capture_duration_value">开始识别时长：%1$dms</string>
+    <string name="settings_vibration_success_amplitude_value">完成反馈强度：%1$d</string>
+    <string name="settings_vibration_success_duration_value">完成反馈时长：%1$dms</string>
+    <string name="settings_vibration_answer_amplitude_value">答案震感强度：%1$d</string>
+    <string name="settings_vibration_answer_pulse_duration_value">单次脉冲时长：%1$dms</string>
+    <string name="settings_vibration_answer_pulse_interval_value">脉冲间隔：%1$dms</string>
+    <string name="settings_vibration_answer_option_interval_value">多选间隔：%1$dms</string>
+    <string name="settings_vibration_answer_start_delay_value">完成后延迟：%1$dms</string>
+    <string name="button_test_capture_vibration">测试开始反馈</string>
+    <string name="button_test_success_vibration">测试完成反馈</string>
+    <string name="button_test_answer_vibration">测试答案震感 ACD</string>
+    <string name="settings_permissions_title">权限管理</string>
+    <string name="button_manage_permissions">管理权限</string>
+    <string name="dialog_permissions_title">权限详情</string>
+    <string name="button_close">关闭</string>
+    <string name="settings_nav_title">快速分类</string>
+    <string name="settings_nav_common">常用</string>
+    <string name="settings_nav_ai">AI</string>
+    <string name="settings_nav_permissions">权限</string>
+    <string name="settings_section_common_title">常用设置</string>
+    <string name="settings_section_common_desc">输出方式与识别反馈</string>
+    <string name="settings_section_ai_title">AI 设置</string>
+    <string name="settings_section_ai_desc">模型选择与知识库</string>
+    <string name="settings_section_permissions_title">系统与权限</string>
+    <string name="settings_section_permissions_desc">权限管理与系统接入</string>
+    <string name="settings_section_expand">展开</string>
+    <string name="settings_section_collapse">收起</string>
+    <string name="settings_volume_shortcuts_title">音量键快捷操作</string>
+    <string name="settings_volume_shortcuts_desc">为音量键点按和长按分别指定操作</string>
+    <string name="settings_volume_down_click_title">音量下键点按</string>
+    <string name="settings_volume_up_click_title">音量上键点按</string>
+    <string name="settings_volume_down_long_press_title">音量下键长按</string>
+    <string name="settings_volume_up_long_press_title">音量上键长按</string>
+    <string name="settings_volume_action_hint">选择操作</string>
+    <string name="settings_volume_long_press_threshold_title">长按判定时间</string>
+    <string name="settings_volume_long_press_threshold_default">长按阈值：650ms</string>
+    <string name="settings_volume_long_press_threshold_value">长按阈值：%1$dms</string>
+    <string name="settings_vision_model_title">视觉模型</string>
+    <string name="settings_vision_model_hint">选择视觉模型</string>
+    <string name="settings_max_stage_title">Qwen3.7-Max 二阶段推理</string>
+    <string name="settings_max_stage_desc">先理解题面，再交给 Max 模型深度推理</string>
+    
+    <!-- AI Prompt Settings -->
+    <string name="settings_ai_prompts_title">AI提示词设置</string>
+    <string name="settings_system_prompt_title">系统提示词</string>
+    <string name="settings_system_prompt_desc">自定义AI的系统提示词，留空使用默认值</string>
+    <string name="settings_user_prompt_title">用户提示词</string>
+    <string name="settings_user_prompt_desc">自定义AI的用户提示词，留空使用默认值</string>
+    <string name="button_reset_prompts">恢复默认提示词</string>
+    <string name="hint_system_prompt">请输入系统提示词…</string>
+    <string name="hint_user_prompt">请输入用户提示词…</string>
+    
+    <!-- Knowledge Base Settings -->
+    <string name="settings_file_upload_title">知识库</string>
+    <string name="settings_file_upload_desc">上传txt文件作为知识库，内容将直接用于AI解答（仅支持txt格式）</string>
+    <string name="button_upload_file">选择txt文件</string>
+    <string name="button_clear_file">清除知识库</string>
+    <string name="file_upload_success">知识库加载成功: %1$s</string>
+    <string name="file_upload_error">知识库加载失败: %1$s</string>
+    <string name="file_upload_uploading">正在读取文件…</string>
+    <string name="file_uploaded">已加载知识库: %1$s</string>
+    <string name="no_file_uploaded">未加载知识库</string>
+</resources>

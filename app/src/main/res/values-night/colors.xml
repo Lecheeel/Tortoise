@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3 Primary Palette - Blue (dark theme) -->
+    <color name="primary">#8ECAFF</color>
+    <color name="on_primary">#003258</color>
+    <color name="primary_dark">#5EAEFF</color>
+    <color name="primary_light">#004A7C</color>
+    <color name="primary_container">#004A7C</color>
+    <color name="on_primary_container">#D1E4FF</color>
+
+    <!-- Secondary - blue-grey -->
+    <color name="secondary">#B4CAD6</color>
+    <color name="on_secondary">#1E333D</color>
+    <color name="secondary_light">#C5D7E3</color>
+    <color name="secondary_container">#354955</color>
+    <color name="on_secondary_container">#D0E6F2</color>
+
+    <!-- Tertiary - sky blue -->
+    <color name="tertiary">#6DD2FF</color>
+    <color name="on_tertiary">#003548</color>
+    <color name="tertiary_container">#004D67</color>
+    <color name="on_tertiary_container">#C3E7FF</color>
+
+    <!-- Background & Surface - dark -->
+    <color name="background_light">#0F1417</color>
+    <color name="on_background">#DFE3E7</color>
+    <color name="surface_light">#161A1E</color>
+    <color name="surface_variant">#40484F</color>
+    <color name="on_surface">#DFE3E7</color>
+    <color name="on_surface_variant">#BFC8CF</color>
+    <color name="inverse_surface">#DFE3E7</color>
+    <color name="inverse_on_surface">#2B3135</color>
+    <color name="surface_tint">#8ECAFF</color>
+
+    <!-- Outline & Effects - dark -->
+    <color name="outline">#8A9299</color>
+    <color name="outline_variant">#40484F</color>
+    <color name="scrim">#99000000</color>
+    <color name="shadow">#CC000000</color>
+
+    <!-- Text Colors - dark -->
+    <color name="text_primary">@color/on_surface</color>
+    <color name="text_secondary">@color/on_surface_variant</color>
+    <color name="text_hint">#8A9299</color>
+
+    <!-- Status Colors - dark -->
+    <color name="success">#7AD98F</color>
+    <color name="success_container">#1B5E20</color>
+    <color name="warning">#F6BF26</color>
+    <color name="warning_container">#F57F17</color>
+    <color name="error">#FFB4A9</color>
+    <color name="error_container">#8C1D18</color>
+    <color name="on_error">#680003</color>
+    <color name="on_error_container">#FFDAD6</color>
+
+    <!-- Base Colors -->
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="transparent">#00000000</color>
+
+    <!-- Extra UI tokens - dark -->
+    <color name="hero_gradient_start">#003A9E</color>
+    <color name="hero_gradient_center">#0D52C4</color>
+    <color name="hero_gradient_end">#1976D2</color>
+    <color name="hero_icon_bg">#1AFFFFFF</color>
+    <color name="hero_chip_bg">#2AFFFFFF</color>
+    <color name="hero_subtitle">#B3FFFFFF</color>
+    <color name="surface_elevated">#1A1F26</color>
+    <color name="card_background">#1C2126</color>
+    <color name="card_stroke">#2E3A4A</color>
+    <color name="divider">#2E3A4A</color>
+    <color name="accent_bar">#5EAEFF</color>
+    <color name="bottom_nav_bg">#161A1E</color>
+    <color name="bottom_nav_divider">#2E3A4A</color>
+</resources>
