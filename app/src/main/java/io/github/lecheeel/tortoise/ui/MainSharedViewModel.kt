@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Shared ViewModel for MainActivity and its Fragments.
+ * Owns permission and result state shared by the Compose screens.
  *
  * Provides centralized state management for:
  * - Permission state
@@ -17,8 +17,6 @@ import kotlinx.coroutines.flow.asStateFlow
  * - Latest error
  * - Result history
  *
- * Fragments can access this ViewModel using activityViewModels() delegate
- * to share state with the parent Activity.
  */
 class MainSharedViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -56,6 +54,10 @@ class MainSharedViewModel(application: Application) : AndroidViewModel(applicati
      */
     fun clearLatestResult() {
         latestResultRepository.clear()
+    }
+
+    fun clearLatestErrorIf(error: String) {
+        latestResultRepository.clearErrorIf(error)
     }
 
     /**

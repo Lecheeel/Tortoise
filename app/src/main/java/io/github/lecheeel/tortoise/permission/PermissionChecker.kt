@@ -64,10 +64,15 @@ object PermissionChecker {
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ) ?: return false
 
-        val flattenedName = ComponentName(context, VolumeKeyAccessibilityService::class.java)
-            .flattenToString()
-
-        return enabledServices.split(':').any { it.equals(flattenedName, ignoreCase = true) }
+        val service = ComponentName(context, VolumeKeyAccessibilityService::class.java)
+        val names = enabledServices.split(':').filter { it.isNotBlank() }
+        return names.any { value ->
+            value == service.flattenToString() ||
+                value == service.flattenToShortString() ||
+                ComponentName.unflattenFromString(value)?.let {
+                    it.packageName == service.packageName && it.className == service.className
+                } == true
+        }
     }
 
     /**

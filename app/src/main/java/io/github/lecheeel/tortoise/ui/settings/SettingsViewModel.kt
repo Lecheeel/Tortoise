@@ -1,7 +1,6 @@
 package io.github.lecheeel.tortoise.ui.settings
 
 import android.app.Application
-import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.lecheeel.tortoise.data.settings.UserPreferences
@@ -13,7 +12,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
+import android.net.Uri
+import java.nio.ByteBuffer
+import kotlinx.coroutines.CancellationException
 
 /**
  * ViewModel for the Settings screen.
@@ -36,14 +37,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setRootInputEnabled(enabled: Boolean) {
         viewModelScope.launch { repository.setRootInputEnabled(enabled) }
-    }
-
-    fun setVisionModel(model: String) {
-        viewModelScope.launch { repository.setVisionModel(model) }
-    }
-
-    fun setUseMaxStage(enabled: Boolean) {
-        viewModelScope.launch { repository.setUseMaxStage(enabled) }
     }
 
     fun setVolumeDownClickAction(action: String) {
@@ -138,31 +131,40 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         vibrationHelper.vibrateAnswerSample("ACD")
     }
 
-    fun uploadFile(file: File) {
+    fun uploadFile(uri: Uri) {
+        if (_uploadState.value == UploadState.Uploading) return
+        _uploadState.value = UploadState.Uploading
         viewModelScope.launch {
-            _uploadState.value = UploadState.Uploading
-            try {
-                val content = withContext(Dispatchers.IO) { file.readText(Charsets.UTF_8) }
-
-                if (content.isBlank()) {
-                    _uploadState.value = UploadState.Error("文件内容为空")
-                    return@launch
+            _uploadState.value = try {
+                withContext(Dispatchers.IO) {
+                    val bytes = ByteArray(MAX_DOCUMENT_BYTES + 1)
+                    val size = getApplication<Application>().contentResolver.openInputStream(uri)?.use { stream ->
+                        var count = 0
+                        while (count < bytes.size) {
+                            val read = stream.read(bytes, count, bytes.size - count)
+                            if (read < 0) break
+                            count += read
+                        }
+                        count
+                    } ?: 0
+                    check(size in 1..MAX_DOCUMENT_BYTES)
+                    val content = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes, 0, size)).toString()
+                        .removePrefix("\uFEFF")
+                    check(content.isNotBlank())
+                    repository.setKnowledgeBase(content)
                 }
-
-                repository.setKnowledgeBase(content)
-                _uploadState.value = UploadState.Success("已加载 ${content.length} 字符")
-            } catch (e: Exception) {
-                Log.e(TAG, "File read failed", e)
-                _uploadState.value = UploadState.Error("读取文件失败: ${e.message ?: "未知错误"}")
+                UploadState.Idle
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                UploadState.Error
             }
         }
     }
 
     fun clearUploadedFile() {
-        viewModelScope.launch { repository.setKnowledgeBase(null) }
-    }
-
-    fun resetUploadState() {
+        if (_uploadState.value == UploadState.Uploading) return
+        repository.setKnowledgeBase(null)
         _uploadState.value = UploadState.Idle
     }
 
@@ -171,14 +173,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         repository.cleanup()
     }
 
-    sealed class UploadState {
-        object Idle : UploadState()
-        object Uploading : UploadState()
-        data class Success(val message: String) : UploadState()
-        data class Error(val message: String) : UploadState()
-    }
+    enum class UploadState { Idle, Uploading, Error }
 
-    companion object {
-        private const val TAG = "SettingsViewModel"
+    private companion object {
+        const val MAX_DOCUMENT_BYTES = 100 * 1024
     }
 }

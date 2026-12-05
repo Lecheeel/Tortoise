@@ -54,7 +54,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
         Log.i(TAG, "Device boot detected - starting monitoring service")
 
         try {
-            MonitorServiceCommands.startService(context.applicationContext)
+            MonitorServiceCommands.startAutomatically(context.applicationContext)
             Log.i(TAG, "Monitoring service start requested successfully")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start monitoring service on boot", e)

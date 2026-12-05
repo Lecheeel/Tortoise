@@ -1,0 +1,115 @@
+package io.github.lecheeel.tortoise.ui.models
+
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import io.github.lecheeel.tortoise.R
+import io.github.lecheeel.tortoise.ai.model.ModelGateway
+import io.github.lecheeel.tortoise.ai.model.ModelRole
+import io.github.lecheeel.tortoise.ai.model.ModelSettingsRepository
+import io.github.lecheeel.tortoise.ai.model.ProviderId
+import io.github.lecheeel.tortoise.data.settings.UserPreferences
+import io.github.lecheeel.tortoise.ui.design.TortoiseTheme
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import java.security.KeyStore
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
+
+class ModelsScreenTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun savesUserKeyFetchesModelsAndAssignsRoles() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val name = "model-ui-test-${UUID.randomUUID()}"
+        val token = "fixture-key-${UUID.randomUUID()}"
+        val repository = ModelSettingsRepository(app, name)
+        val calls = AtomicInteger()
+        val gateway = ModelGateway(OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            check(request.url.toString() == "https://gateway.example/v1/models")
+            check(request.header("Authorization") == "Bearer $token")
+            val firstAttempt = calls.incrementAndGet() == 1
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .code(if (firstAttempt) 404 else 200).message(if (firstAttempt) "Not Found" else "OK")
+                .body((if (firstAttempt) "{}" else
+                    """{"data":[{"id":"fixture-vision","input_modalities":["image","text"]},{"id":"fixture-text","input_modalities":["text"]}]}""").toResponseBody())
+                .build()
+        }.build())
+        val viewModel = ModelSettingsViewModel(app, repository, gateway)
+        var provider by mutableStateOf<ProviderId?>(null)
+        try {
+            compose.setContent {
+                TortoiseTheme {
+                    ModelsScreen(viewModel, UserPreferences(), provider, { provider = it })
+                }
+            }
+            compose.onNodeWithText(app.getString(R.string.models_provider_custom)).performScrollTo().performClick()
+            compose.onNodeWithText(app.getString(R.string.models_configure_connection)).performClick()
+            compose.onNode(hasSetTextAction() and hasText(app.getString(R.string.models_endpoint)))
+                .performTextInput("https://gateway.example/v1")
+            compose.onNode(hasSetTextAction() and hasText(app.getString(R.string.models_api_key))).performTextInput(token)
+            compose.onNodeWithText(app.getString(R.string.models_connect)).performScrollTo().performClick()
+            compose.waitUntil(10_000) {
+                viewModel.operations.value[ProviderId.CUSTOM] is ProviderOperation.Failed
+            }
+            compose.onNodeWithText(app.getString(R.string.models_save_without_catalog)).performScrollTo().performClick()
+            compose.waitUntil(10_000) { repository.state.value.providers.containsKey(ProviderId.CUSTOM) }
+            assertFalse(repository.state.value.providers.getValue(ProviderId.CUSTOM).catalogVerified)
+            compose.onNodeWithText(app.getString(R.string.models_add_manual)).performScrollTo().performClick()
+            compose.onNode(hasSetTextAction() and hasText(app.getString(R.string.models_model_id))).performTextInput("fallback-model")
+            compose.onNodeWithText(app.getString(R.string.models_vision_yes)).performClick()
+            compose.onNodeWithText(app.getString(R.string.models_add_model_action)).performClick()
+            compose.waitUntil(10_000) { repository.state.value.providers.getValue(ProviderId.CUSTOM).models.any { it.manual } }
+            compose.onNodeWithText(app.getString(R.string.models_refresh)).performScrollTo().performClick()
+            compose.waitUntil(10_000) { repository.state.value.providers.getValue(ProviderId.CUSTOM).catalogVerified }
+            assertEquals(3, repository.state.value.providers.getValue(ProviderId.CUSTOM).models.size)
+            compose.onNodeWithText("fixture-text").performClick()
+            compose.onNodeWithText(app.getString(R.string.models_primary)).assertIsNotEnabled()
+            compose.onNodeWithText(app.getString(R.string.models_secondary)).performClick()
+            compose.waitUntil(10_000) { repository.state.value.selections[ModelRole.SECONDARY]?.modelId == "fixture-text" }
+            compose.runOnIdle { provider = null }
+            for ((role, resource, id) in listOf(
+                Triple(ModelRole.PRIMARY, R.string.models_primary, "fixture-vision"),
+                Triple(ModelRole.QUICK, R.string.models_quick, "fixture-vision")
+            )) {
+                compose.onNodeWithText(app.getString(resource)).performScrollTo().performClick()
+                compose.onNodeWithText(id).performClick()
+                compose.waitUntil(10_000) { repository.state.value.selections[role]?.modelId == id }
+            }
+            val file = File(app.noBackupFilesDir, "$name.bin")
+            assertFalse(file.readBytes().decodeToString().contains(token))
+            val restored = ModelSettingsRepository(app, name)
+            assertEquals(token, restored.accessForRefresh(ProviderId.CUSTOM)?.key)
+            assertEquals("fixture-vision", restored.plan(quick = true)?.first?.modelId)
+            assertEquals(null, restored.plan(quick = true)?.second)
+            assertEquals("fixture-text", restored.plan(quick = false)?.second?.modelId)
+            restored.removeProvider(ProviderId.CUSTOM)
+            assertEquals(null, restored.plan(quick = false))
+        } finally {
+            File(app.noBackupFilesDir, "$name.bin").delete()
+            KeyStore.getInstance("AndroidKeyStore").apply {
+                load(null)
+                deleteEntry("tortoise.$name.v1")
+            }
+        }
+    }
+}

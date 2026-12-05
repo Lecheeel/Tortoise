@@ -12,6 +12,7 @@ import io.github.lecheeel.tortoise.data.settings.VolumeShortcutAction
 import io.github.lecheeel.tortoise.service.MonitorServiceCommands
 import io.github.lecheeel.tortoise.feedback.VibrationHelper
 import kotlin.jvm.Volatile
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Accessibility service that monitors volume key shortcuts globally.
@@ -50,13 +51,12 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         Log.i(TAG, "Accessibility service connected")
 
-        configureService()
-        ensureMonitorServiceRunning()
         userPreferencesRepository = UserPreferencesRepository(this)
         vibrationHelper = VibrationHelper(this, userPreferencesRepository)
         setInstance(this)
-
+        configureService()
         isServiceReady = true
+        ensureMonitorServiceRunning()
     }
 
     /**
@@ -64,7 +64,7 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
      * We need to filter key events and retrieve window content for text input.
      */
     private fun configureService() {
-        val config = AccessibilityServiceInfo().apply {
+        val config = (serviceInfo ?: AccessibilityServiceInfo()).apply {
             // Minimal event types - we only care about key events
             eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
 
@@ -91,7 +91,7 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
      */
     private fun ensureMonitorServiceRunning() {
         try {
-            MonitorServiceCommands.startService(this)
+            MonitorServiceCommands.startAutomatically(this)
             Log.d(TAG, "Monitor service start requested")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start monitor service", e)
@@ -122,6 +122,8 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
      * @return true to consume the event, false to let it pass through
      */
     override fun onKeyEvent(event: KeyEvent?): Boolean {
+        receivedKeyEvents.incrementAndGet()
+        lastKeyEventAt = System.currentTimeMillis()
         if (event == null || !isServiceReady) {
             return super.onKeyEvent(event)
         }
@@ -129,6 +131,14 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
         if (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
             event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
         ) {
+            lastVolumeKeyCode = event.keyCode
+            consumedVolumeKeyEvents.incrementAndGet()
+            if (MonitorServiceCommands.isPaused(this)) {
+                cancelPendingLongPress()
+                pressedKeyCode = null
+                longPressHandled = false
+                return super.onKeyEvent(event)
+            }
             return when (event.action) {
                 KeyEvent.ACTION_DOWN -> handleVolumeKeyDown(event)
                 KeyEvent.ACTION_UP -> handleVolumeKeyUp(event)
@@ -205,7 +215,8 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
         val normalized = VolumeShortcutAction.normalize(action)
         Log.i(TAG, "Volume shortcut detected: key=$keyCode, longPress=$longPress, action=$normalized")
 
-        if (normalized == VolumeShortcutAction.SOLVE) {
+        if (MonitorServiceCommands.isPaused(this)) return
+        if (normalized == VolumeShortcutAction.SOLVE || normalized == VolumeShortcutAction.QUICK_SOLVE) {
             vibrationHelper.vibrateCaptureStart()
         }
 
@@ -241,6 +252,19 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
         @Volatile
         private var instance: VolumeKeyAccessibilityService? = null
 
+        private val receivedKeyEvents = AtomicLong()
+        private val consumedVolumeKeyEvents = AtomicLong()
+        @Volatile private var lastKeyEventAt: Long = 0L
+        @Volatile private var lastVolumeKeyCode: Int? = null
+
+        internal fun debugKeyEventSnapshot(): KeyEventSnapshot = KeyEventSnapshot(
+            received = receivedKeyEvents.get(),
+            volume = consumedVolumeKeyEvents.get(),
+            lastEventAt = lastKeyEventAt,
+            lastVolumeKeyCode = lastVolumeKeyCode,
+            serviceConnected = instance != null
+        )
+
         /**
          * Sets the service instance when connected.
          */
@@ -263,3 +287,11 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
         }
     }
 }
+
+internal data class KeyEventSnapshot(
+    val received: Long,
+    val volume: Long,
+    val lastEventAt: Long,
+    val lastVolumeKeyCode: Int?,
+    val serviceConnected: Boolean
+)

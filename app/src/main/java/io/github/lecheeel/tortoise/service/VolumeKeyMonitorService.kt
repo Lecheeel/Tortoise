@@ -9,6 +9,8 @@ import android.util.Log
 import androidx.core.app.ServiceCompat
 import io.github.lecheeel.tortoise.data.settings.VolumeShortcutAction
 import io.github.lecheeel.tortoise.permission.MonitorPermissionInitializer
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Keeps screenshot and answer shortcuts available while the app is in the background. */
 class VolumeKeyMonitorService : Service() {
@@ -41,6 +43,7 @@ class VolumeKeyMonitorService : Service() {
 
             monitorActions = MonitorActions(this)
             MonitorPermissionInitializer(applicationContext).start()
+            runningState.value = true
             Log.i(TAG, "Service initialized successfully")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize service", e)
@@ -51,6 +54,10 @@ class VolumeKeyMonitorService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val actions = monitorActions ?: return START_NOT_STICKY
+        if (MonitorServiceCommands.isPaused(this)) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
 
         when (intent?.action) {
             MonitorServiceCommands.ACTION_CAPTURE_SCREENSHOT -> actions.capture(
@@ -69,6 +76,7 @@ class VolumeKeyMonitorService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        runningState.value = false
         releaseActions()
         Log.i(TAG, "Service destroyed")
     }
@@ -81,7 +89,9 @@ class VolumeKeyMonitorService : Service() {
         actions?.cleanup()
     }
 
-    private companion object {
-        const val TAG = "VolumeKeyMonitorSvc"
+    companion object {
+        private const val TAG = "VolumeKeyMonitorSvc"
+        private val runningState = MutableStateFlow(false)
+        internal val isRunning = runningState.asStateFlow()
     }
 }

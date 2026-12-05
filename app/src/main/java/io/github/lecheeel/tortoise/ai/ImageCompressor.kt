@@ -66,10 +66,12 @@ object ImageCompressor {
             }
 
             Log.w(TAG, "Still too large (${compressedFile.length()}), retrying with quality $JPEG_QUALITY_LOW")
+            compressedFile.delete()
             val furtherCompressed = compressToJpeg(file, bitmap, JPEG_QUALITY_LOW)
 
             if (furtherCompressed.length() > maxSizeBytes) {
-                Log.w(TAG, "Still exceeds limit at quality $JPEG_QUALITY_LOW: ${furtherCompressed.length()} bytes")
+                furtherCompressed.delete()
+                throw IOException("Screenshot exceeds the image upload size limit")
             }
             return furtherCompressed
 

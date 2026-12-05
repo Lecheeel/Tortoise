@@ -1,14 +1,21 @@
 package io.github.lecheeel.tortoise.ai
 
+import android.content.Context
 import android.util.Log
+import io.github.lecheeel.tortoise.R
+import io.github.lecheeel.tortoise.ai.model.ModelSettingsRepository
+import io.github.lecheeel.tortoise.ai.model.ProviderException
+import io.github.lecheeel.tortoise.ai.model.ProviderFailure
+import io.github.lecheeel.tortoise.ai.model.ScreenshotSolver
+import io.github.lecheeel.tortoise.ai.model.messageRes
 import io.github.lecheeel.tortoise.core.answer.AnswerNormalizer
 import io.github.lecheeel.tortoise.data.results.AiResult
 import io.github.lecheeel.tortoise.data.results.LatestResultRepository
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
-import io.github.lecheeel.tortoise.ai.qwen.QwenApiClient
 import io.github.lecheeel.tortoise.root.RootClipboardHelper
 import io.github.lecheeel.tortoise.root.RootInputHelper
 import io.github.lecheeel.tortoise.feedback.VibrationHelper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,18 +23,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.io.File
-import java.io.IOException
 
-/**
- * Coordinator for AI-based screenshot analysis workflow.
- *
- * Supports two modes depending on user preferences:
- * - Single-stage: vision model reads the image and answers directly.
- * - Two-stage: vision model describes the question, then text-only Qwen3.7-Max reasons over
- *   that description for the final answer.
- */
-class AiProcessingCoordinator(
-    private val qwenApiClient: QwenApiClient,
+internal class AiProcessingCoordinator(
+    private val context: Context,
+    private val models: ModelSettingsRepository,
+    private val solver: ScreenshotSolver,
     private val resultRepository: LatestResultRepository,
     private val clipboardHelper: RootClipboardHelper,
     private val rootInputHelper: RootInputHelper,
@@ -40,7 +40,7 @@ class AiProcessingCoordinator(
         Dispatchers.IO +
         CoroutineExceptionHandler { _, throwable ->
             Log.e(TAG, "Unhandled exception in AI processing coroutine", throwable)
-            resultRepository.saveError("处理异常: ${throwable.message}")
+            resultRepository.saveError(context.getString(R.string.model_error_processing))
         }
     )
 
@@ -98,75 +98,35 @@ class AiProcessingCoordinator(
     // ── Pipeline ────────────────────────────────────────────────────────
 
     private suspend fun processScreenshot(file: File, triggerSource: String) {
+        val quick = triggerSource == QUICK_TRIGGER
+        val plan = models.plan(quick) ?: run {
+            resultRepository.saveError(context.getString(
+                if (quick) R.string.model_error_quick_required else R.string.model_error_primary_required
+            ))
+            return
+        }
+        val processedFile = compressIfNeeded(file) ?: return
         try {
-            val processedFile = compressIfNeeded(file) ?: return
-            val prefs = userPreferences.preferences.value
-
-            val content = if (prefs.useMaxStage) {
-                runTwoStage(processedFile, prefs.visionModel, prefs.knowledgeBase)
-            } else {
-                runSingleStage(processedFile, prefs.visionModel, prefs.knowledgeBase)
-            } ?: return
-
+            val knowledgeBase = userPreferences.preferences.value.knowledgeBase
+            val content = solver.solve(plan, processedFile, knowledgeBase)
             val finalAnswer = normalizeAnswer(content)
+            if (finalAnswer.isBlank()) {
+                throw ProviderException(ProviderFailure.RESPONSE)
+            }
             saveResult(finalAnswer, triggerSource, file)
             executeShortcuts(finalAnswer)
             vibrationHelper.vibrateAiSuccessWithAnswer(finalAnswer)
-
-            Log.i(TAG, "AI processing pipeline completed successfully")
-        } catch (e: IOException) {
-            Log.e(TAG, "Network error during processing", e)
-            resultRepository.saveError("网络错误: ${e.message}")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ProviderException) {
+            Log.e(TAG, "Model processing failed: ${e.kind}", e)
+            resultRepository.saveError(context.getString(e.kind.messageRes()))
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to process screenshot", e)
-            resultRepository.saveError("处理失败: ${e.message}")
+            Log.e(TAG, "Model processing failed", e)
+            resultRepository.saveError(context.getString(R.string.model_error_processing))
+        } finally {
+            if (processedFile != file) processedFile.delete()
         }
-    }
-
-    /**
-     * Single-stage: vision model reads the image and produces the final answer directly.
-     */
-    private suspend fun runSingleStage(
-        file: File,
-        visionModel: String,
-        knowledgeBase: String?
-    ): String? {
-        Log.i(TAG, "Single-stage mode with $visionModel")
-        val result = qwenApiClient.analyzeImage(file, knowledgeBase, visionModel)
-        if (result.isFailure) {
-            Log.e(TAG, "Single-stage analysis failed", result.exceptionOrNull())
-            resultRepository.saveError("分析失败: ${result.exceptionOrNull()?.message}")
-            return null
-        }
-        return result.getOrThrow()
-    }
-
-    /**
-     * Two-stage: vision model describes the question, then text-only Qwen3.7-Max reasons over
-     * that description for the final answer.
-     */
-    private suspend fun runTwoStage(
-        file: File,
-        visionModel: String,
-        knowledgeBase: String?
-    ): String? {
-        Log.i(TAG, "Two-stage mode: $visionModel vision -> Qwen3.7-Max text reasoning")
-
-        val visionResult = qwenApiClient.analyzeImageForVision(file, visionModel)
-        if (visionResult.isFailure) {
-            Log.e(TAG, "Two-stage step 1 (vision) failed", visionResult.exceptionOrNull())
-            resultRepository.saveError("视觉理解失败: ${visionResult.exceptionOrNull()?.message}")
-            return null
-        }
-
-        val maxResult = qwenApiClient.analyzeWithMax(visionResult.getOrThrow(), knowledgeBase)
-        if (maxResult.isFailure) {
-            Log.e(TAG, "Two-stage step 2 (max) failed", maxResult.exceptionOrNull())
-            resultRepository.saveError("深度分析失败: ${maxResult.exceptionOrNull()?.message}")
-            return null
-        }
-
-        return maxResult.getOrThrow()
     }
 
     /**
@@ -178,7 +138,7 @@ class AiProcessingCoordinator(
             ImageCompressor.ensureFileSizeLimit(file)
         } catch (e: Exception) {
             Log.e(TAG, "Image compression failed", e)
-            resultRepository.saveError("图片压缩失败: ${e.message}")
+            resultRepository.saveError(context.getString(R.string.model_error_image))
             null
         }
     }
@@ -232,6 +192,7 @@ class AiProcessingCoordinator(
     }
 
     companion object {
+        const val QUICK_TRIGGER = "volume_key_quick"
         private const val TAG = "AiProcessingCoord"
     }
 }

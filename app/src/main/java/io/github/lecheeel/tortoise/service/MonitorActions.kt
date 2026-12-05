@@ -2,8 +2,11 @@ package io.github.lecheeel.tortoise.service
 
 import android.content.Context
 import android.util.Log
+import io.github.lecheeel.tortoise.R
 import io.github.lecheeel.tortoise.ai.AiProcessingCoordinator
-import io.github.lecheeel.tortoise.ai.qwen.QwenApiClient
+import io.github.lecheeel.tortoise.ai.model.ModelGateway
+import io.github.lecheeel.tortoise.ai.model.ModelSettingsRepository
+import io.github.lecheeel.tortoise.ai.model.ScreenshotSolver
 import io.github.lecheeel.tortoise.data.results.LatestResultRepository
 import io.github.lecheeel.tortoise.data.screenshots.FileRepository
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
@@ -20,6 +23,7 @@ internal class MonitorActions(context: Context) {
     private lateinit var screenshotHelper: ScreenshotHelper
     private lateinit var aiProcessingCoordinator: AiProcessingCoordinator
     private lateinit var latestResultRepository: LatestResultRepository
+    private lateinit var appContext: Context
     private lateinit var userPreferencesRepository: UserPreferencesRepository
     private val rootInputHelper = RootInputHelper()
 
@@ -33,10 +37,13 @@ internal class MonitorActions(context: Context) {
     }
 
     private fun initialize(context: Context) {
+        appContext = context.applicationContext
         latestResultRepository = LatestResultRepository(context)
         userPreferencesRepository = UserPreferencesRepository(context)
         aiProcessingCoordinator = AiProcessingCoordinator(
-            qwenApiClient = QwenApiClient(),
+            context = context.applicationContext,
+            models = ModelSettingsRepository.get(context),
+            solver = ScreenshotSolver(ModelGateway()),
             resultRepository = latestResultRepository,
             clipboardHelper = RootClipboardHelper(context),
             rootInputHelper = rootInputHelper,
@@ -52,6 +59,7 @@ internal class MonitorActions(context: Context) {
 
                 override fun onScreenshotFailure(error: String) {
                     Log.e(TAG, "Screenshot failed: $error")
+                    latestResultRepository.saveError(appContext.getString(R.string.model_error_capture))
                 }
             })
         }
@@ -68,6 +76,7 @@ internal class MonitorActions(context: Context) {
             Log.d(TAG, "Capture statistics: $stats")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to enqueue screenshot capture", e)
+            latestResultRepository.saveError(appContext.getString(R.string.model_error_capture))
         }
     }
 
@@ -90,6 +99,7 @@ internal class MonitorActions(context: Context) {
     fun executeVolumeShortcut(shortcutAction: String) {
         when (VolumeShortcutAction.normalize(shortcutAction)) {
             VolumeShortcutAction.SOLVE -> capture(TRIGGER_SOURCE_VOLUME_KEY)
+            VolumeShortcutAction.QUICK_SOLVE -> capture(AiProcessingCoordinator.QUICK_TRIGGER)
             VolumeShortcutAction.REFILL -> refillLatestAnswer()
             VolumeShortcutAction.REPLAY_HAPTIC -> handleReplayLatestAnswerHapticRequest()
             VolumeShortcutAction.REFILL_AND_REPLAY_HAPTIC -> handleRefillLatestAnswerAndReplayHapticRequest()

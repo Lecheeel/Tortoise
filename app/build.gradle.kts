@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
 
@@ -13,13 +14,6 @@ val localProperties = Properties().apply {
         file.inputStream().use { load(it) }
     }
 }
-
-val dashScopeApiKey = localProperties.getProperty("DASHSCOPE_API_KEY")
-    ?: System.getenv("DASHSCOPE_API_KEY")
-    ?: ""
-val dashScopeBaseUrl = localProperties.getProperty("DASHSCOPE_BASE_URL")
-    ?: System.getenv("DASHSCOPE_BASE_URL")
-    ?: ""
 
 val releaseStoreFile = localProperties.getProperty("RELEASE_STORE_FILE")
 val releaseStorePassword = localProperties.getProperty("RELEASE_STORE_PASSWORD")
@@ -47,8 +41,6 @@ android {
         versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "DASHSCOPE_API_KEY", "\"$dashScopeApiKey\"")
-        buildConfigField("String", "DASHSCOPE_BASE_URL", "\"$dashScopeBaseUrl\"")
     }
 
     signingConfigs {
@@ -80,7 +72,7 @@ android {
     }
     buildFeatures {
         buildConfig = true
-        viewBinding = true
+        compose = true
     }
 }
 
@@ -99,25 +91,25 @@ androidComponents {
 dependencies {
     implementation(project(":core:answer"))
 
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.activity.ktx)
-    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.service)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
-    implementation(libs.androidx.recyclerview)
-    implementation(libs.androidx.viewpager2)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.material)
 
-    implementation(libs.dashscope.sdk) {
-        exclude(group = "org.projectlombok", module = "lombok")
-        exclude(group = "org.slf4j", module = "slf4j-simple")
-    }
+    implementation(libs.okhttp)
 
     testImplementation(libs.junit)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
 }

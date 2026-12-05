@@ -9,6 +9,8 @@ import io.github.lecheeel.tortoise.data.settings.VolumeShortcutAction
 /** Sends commands to the foreground service from app and Android entry points. */
 internal object MonitorServiceCommands {
     private const val TAG = "VolumeKeyMonitorSvc"
+    private const val PREFERENCES = "monitor_service"
+    private const val KEY_PAUSED = "paused_by_user"
 
     const val ACTION_CAPTURE_SCREENSHOT = "io.github.lecheeel.tortoise.action.CAPTURE_SCREENSHOT"
 
@@ -22,7 +24,18 @@ internal object MonitorServiceCommands {
 
     const val EXTRA_VOLUME_SHORTCUT_ACTION = "extra.VOLUME_SHORTCUT_ACTION"
 
-    fun startService(context: Context) = send(context)
+    fun isPaused(context: Context): Boolean = preferences(context).getBoolean(KEY_PAUSED, false)
+
+    fun startService(context: Context): Boolean {
+        preferences(context).edit().remove(KEY_PAUSED).apply()
+        val started = send(context)
+        if (!started) {
+            preferences(context).edit().putBoolean(KEY_PAUSED, true).apply()
+        }
+        return started
+    }
+
+    fun startAutomatically(context: Context) = send(context)
 
     fun requestCapture(context: Context, triggerSource: String) =
         send(context, ACTION_CAPTURE_SCREENSHOT) {
@@ -36,29 +49,38 @@ internal object MonitorServiceCommands {
             putExtra(EXTRA_VOLUME_SHORTCUT_ACTION, VolumeShortcutAction.normalize(shortcutAction))
         }
 
-    fun stopService(context: Context) {
-        try {
+    fun stopService(context: Context): Boolean {
+        preferences(context).edit().putBoolean(KEY_PAUSED, true).apply()
+        return try {
             context.stopService(Intent(context, VolumeKeyMonitorService::class.java))
             Log.d(TAG, "Service stop requested")
+            true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to stop service", e)
+            false
         }
     }
+
+    private fun preferences(context: Context) = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
     private fun send(
         context: Context,
         command: String? = null,
+        resume: Boolean = false,
         addExtras: Intent.() -> Unit = {}
-    ) {
-        try {
+    ): Boolean {
+        if (!resume && isPaused(context)) return false
+        return try {
             val intent = Intent(context, VolumeKeyMonitorService::class.java).apply {
                 action = command
                 addExtras()
             }
             ContextCompat.startForegroundService(context, intent)
             Log.d(TAG, "Service command sent: $command")
+            true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to send service command: $command", e)
+            false
         }
     }
 }

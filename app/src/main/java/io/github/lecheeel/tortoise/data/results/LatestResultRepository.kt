@@ -145,6 +145,14 @@ class LatestResultRepository(context: Context) {
         }
     }
 
+    /** Clears a stale error after the state that caused it has been fixed. */
+    fun clearErrorIf(error: String) {
+        if (_latestError.value != error) return
+        prefs.edit().remove(KEY_LATEST_ERROR).apply()
+        _latestError.value = null
+        Log.i(TAG, "Cleared stale error: $error")
+    }
+
     /**
      * Clears both result and error.
      *
@@ -206,7 +214,7 @@ class LatestResultRepository(context: Context) {
             val jsonString = prefs.getString(KEY_LATEST_RESULT, null)
             if (jsonString.isNullOrEmpty()) return null
 
-            json.decodeFromString<AiResult>(jsonString)
+            json.decodeFromString<AiResult>(jsonString).takeIf { it.answer.isNotBlank() }
 
         } catch (e: SerializationException) {
             Log.e(TAG, "Failed to deserialize stored result", e)
@@ -270,7 +278,8 @@ class LatestResultRepository(context: Context) {
             val jsonString = prefs.getString(KEY_HISTORY, null)
             if (jsonString.isNullOrEmpty()) return emptyList()
 
-            json.decodeFromString(ListSerializer(AiResult.serializer()), jsonString)
+            json.decodeFromString<List<AiResult>>(jsonString)
+                .filter { it.answer.isNotBlank() }
 
         } catch (e: SerializationException) {
             Log.e(TAG, "Failed to deserialize history", e)

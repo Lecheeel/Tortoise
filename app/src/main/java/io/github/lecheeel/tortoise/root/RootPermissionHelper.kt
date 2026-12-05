@@ -1,7 +1,10 @@
 package io.github.lecheeel.tortoise.root
 
+import android.content.ComponentName
 import android.content.Context
+import android.provider.Settings
 import android.util.Log
+import io.github.lecheeel.tortoise.accessibility.VolumeKeyAccessibilityService
 
 /**
  * Helper class for managing permissions and system settings using root privileges.
@@ -36,33 +39,28 @@ class RootPermissionHelper(private val context: Context) {
      *
      * @return true if successful, false otherwise
      */
-    fun enableAccessibilityService(): Boolean {
+    fun enableAccessibilityService(): Boolean = synchronized(accessibilityLock) {
         Log.d(TAG, "Attempting to enable accessibility service via root")
 
-        val serviceName = "${context.packageName}/.accessibility.VolumeKeyAccessibilityService"
-
-        // First, enable accessibility globally
-        val enableAccessibility = executeRootCommand(
-            "settings put secure accessibility_enabled 1"
-        )
-
-        if (!enableAccessibility) {
-            Log.e(TAG, "Failed to enable accessibility globally")
-            return false
+        val service = ComponentName(context, VolumeKeyAccessibilityService::class.java)
+        val enabledServices = Settings.Secure.getString(
+            context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty().split(':').filter { it.isNotBlank() }
+        if (enabledServices.none { ComponentName.unflattenFromString(it) == service }) {
+            val setting = (enabledServices + service.flattenToShortString()).joinToString(":")
+                .replace("'", "'\"'\"'")
+            if (!executeRootCommand("settings put secure enabled_accessibility_services '$setting'")) {
+                Log.e(TAG, "Failed to enable accessibility service")
+                return@synchronized false
+            }
         }
-
-        // Then add our service to enabled services
-        val enableService = executeRootCommand(
-            "settings put secure enabled_accessibility_services $serviceName"
-        )
-
-        if (!enableService) {
+        if (!executeRootCommand("settings put secure accessibility_enabled 1")) {
             Log.e(TAG, "Failed to enable accessibility service")
-            return false
+            return@synchronized false
         }
 
         Log.i(TAG, "Accessibility service enabled successfully via root")
-        return true
+        true
     }
 
     /**
@@ -134,6 +132,7 @@ class RootPermissionHelper(private val context: Context) {
         RootCommandExecutor.executeForSuccess(command, COMMAND_TIMEOUT_SECONDS)
 
     companion object {
+        private val accessibilityLock = Any()
         private const val TAG = "RootPermissionHelper"
         private const val COMMAND_TIMEOUT_SECONDS = 10L
     }
