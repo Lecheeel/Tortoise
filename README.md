@@ -18,7 +18,7 @@ Tortoise 取自《瑞克和莫蒂》第 3 季第 8 集《Morty’s Mind Blowers�
 
 ## 本地开发
 
-用 JDK 17 运行 Gradle，并在 Android Studio 的 SDK Manager 安装 Android SDK Platform 36 和 Build-Tools 36.1.0。在项目根目录运行以下命令构建 Debug APK 并执行单元测试。
+用 JDK 17 或更高版本运行 Gradle，并在 Android Studio 的 SDK Manager 安装 Android SDK Platform 37.1 和 Build-Tools 37.0.0。在项目根目录运行以下命令构建 Debug APK 并执行单元测试。
 
 ```powershell
 .\gradlew.bat :core:answer:test :app:testDebugUnitTest :app:assembleDebug

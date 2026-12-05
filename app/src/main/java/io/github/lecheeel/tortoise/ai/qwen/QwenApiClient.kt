@@ -1,20 +1,22 @@
+@file:Suppress("DEPRECATION") // DashScope 3 ships the 2.x request and upload APIs here.
+
 package io.github.lecheeel.tortoise.ai.qwen
 
 import android.util.Log
-import com.alibaba.dashscope.aigc.generation.Generation
-import com.alibaba.dashscope.aigc.generation.GenerationParam
-import com.alibaba.dashscope.aigc.generation.GenerationResult
-import com.alibaba.dashscope.aigc.multimodalconversation.MultiModalConversation
-import com.alibaba.dashscope.aigc.multimodalconversation.MultiModalConversationParam
-import com.alibaba.dashscope.aigc.multimodalconversation.MultiModalConversationResult
-import com.alibaba.dashscope.common.Message
-import com.alibaba.dashscope.common.MultiModalMessage
-import com.alibaba.dashscope.common.Role
-import com.alibaba.dashscope.exception.ApiException
-import com.alibaba.dashscope.exception.InputRequiredException
-import com.alibaba.dashscope.exception.NoApiKeyException
-import com.alibaba.dashscope.exception.UploadFileException
-import com.alibaba.dashscope.utils.Constants
+import com.alibaba.dashscope.legacy_2x.aigc.generation.Generation
+import com.alibaba.dashscope.legacy_2x.aigc.generation.GenerationParam
+import com.alibaba.dashscope.legacy_2x.aigc.generation.GenerationResult
+import com.alibaba.dashscope.legacy_2x.aigc.multimodalconversation.MultiModalConversation
+import com.alibaba.dashscope.legacy_2x.aigc.multimodalconversation.MultiModalConversationParam
+import com.alibaba.dashscope.legacy_2x.aigc.multimodalconversation.MultiModalConversationResult
+import com.alibaba.dashscope.legacy_2x.common.Message
+import com.alibaba.dashscope.legacy_2x.common.MultiModalMessage
+import com.alibaba.dashscope.legacy_2x.common.Role
+import com.alibaba.dashscope.legacy_2x.exception.ApiException
+import com.alibaba.dashscope.legacy_2x.exception.InputRequiredException
+import com.alibaba.dashscope.legacy_2x.exception.NoApiKeyException
+import com.alibaba.dashscope.legacy_2x.exception.UploadFileException
+import com.alibaba.dashscope.legacy_2x.utils.Constants
 import io.github.lecheeel.tortoise.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
