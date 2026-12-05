@@ -2,7 +2,9 @@ package io.github.lecheeel.tortoise.xposed
 
 import android.app.KeyguardManager
 import android.content.Context
+import android.os.Handler
 import android.os.Bundle
+import android.os.Looper
 import android.net.Uri
 import android.util.Log
 import android.view.KeyEvent
@@ -88,15 +90,24 @@ class TortoiseXposedModule : XposedModule() {
         log(Log.ERROR, TAG, "Could not forward volume key to Tortoise", it)
     }.getOrDefault(false)
 
-    private fun reportSystemHook(context: Context, state: String) {
-        runCatching {
+    private fun reportSystemHook(context: Context, state: String, attempt: Int = 0) {
+        val accepted = runCatching {
             context.contentResolver.call(
                 BRIDGE_URI,
                 METHOD_REPORT_SYSTEM_HOOK,
                 state,
                 Bundle()
             )
-        }.onFailure { log(Log.ERROR, TAG, "Could not report system Hook state", it) }
+                ?.getBoolean(KEY_ACCEPTED, false) == true
+        }.getOrDefault(false)
+        if (!accepted && attempt < SYSTEM_HOOK_REPORT_RETRIES) {
+            Handler(Looper.getMainLooper()).postDelayed(
+                { reportSystemHook(context, state, attempt + 1) },
+                SYSTEM_HOOK_REPORT_RETRY_DELAY_MS
+            )
+        } else if (!accepted) {
+            log(Log.ERROR, TAG, "Could not report system Hook state after retries")
+        }
     }
 
     private fun isLocked(context: Context): Boolean = runCatching {
@@ -121,6 +132,8 @@ class TortoiseXposedModule : XposedModule() {
         private const val METHOD_DISPATCH_VOLUME_KEY = "dispatch_volume_key"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_ACCEPTED = "accepted"
+        private const val SYSTEM_HOOK_REPORT_RETRIES = 10
+        private const val SYSTEM_HOOK_REPORT_RETRY_DELAY_MS = 1_000L
         private const val KEY_KEY_CODE = "key_code"
         private const val KEY_KEY_ACTION = "key_action"
         private const val KEY_REPEAT_COUNT = "repeat_count"
