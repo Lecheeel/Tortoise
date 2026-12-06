@@ -58,7 +58,7 @@
     <string name="model_error_quick_required">请先在「设置 → 模型」中选择快速模型。</string>
     <string name="model_error_solve_quick_required">普通「解题」已设为使用快速模型，请在「设置 → 模型」中配置快速模型。</string>
     <string name="model_error_primary_required">请先在「设置 → 模型」连接服务商并选择主模型。</string>
-    <string name="app_home_ready">可以开始截图解题</string>
+    <string name="app_home_ready">就绪</string>
     <string name="app_home_setup">设置截图权限</string>
     <string name="app_home_ready_caption">切换到需要解题的画面，再按已配置的音量键。</string>
     <string name="app_home_xposed_ready_caption">打开支持的学习页面，Xposed 适配器会直接读取结构化题目，无需截图。</string>
