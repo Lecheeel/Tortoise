@@ -31,6 +31,10 @@ class FixtureActivity : Activity() {
         super.onResume()
     }
 
+    override fun onPause() {
+        super.onPause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         choiceGroup = RadioGroup(this).apply {

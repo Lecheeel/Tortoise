@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import io.github.lecheeel.tortoise.data.questions.QuestionBridgeStore
 import io.github.lecheeel.tortoise.ai.qwen.QwenModels
+import io.github.lecheeel.tortoise.ai.model.ThinkingDepth
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /** Persists user settings and keeps active repository instances in sync. */
 class UserPreferencesRepository(context: Context) {
 
+    private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _preferences = MutableStateFlow(defaults)
@@ -47,7 +49,11 @@ class UserPreferencesRepository(context: Context) {
 
     fun setStructuredFillMode(mode: StructuredFillMode) {
         updatePreferences { putString(KEY_STRUCTURED_FILL_MODE, mode.name) }
-        QuestionBridgeStore.get(context).notifyAnswerChanged()
+        QuestionBridgeStore.get(appContext).notifyAnswerChanged()
+    }
+
+    fun setThinkingDepth(depth: ThinkingDepth) = updatePreferences {
+        putString(KEY_THINKING_DEPTH, depth.name)
     }
 
     fun setVolumeDownClickAction(action: String) = updatePreferences {
@@ -148,6 +154,7 @@ class UserPreferencesRepository(context: Context) {
     }
 
     private fun loadPreferences(): UserPreferences = UserPreferences(
+        thinkingDepth = ThinkingDepth.fromPreference(prefs.getString(KEY_THINKING_DEPTH, null)),
         copyToClipboardEnabled = prefs.getBoolean(KEY_CLIPBOARD, defaults.copyToClipboardEnabled),
         rootInputEnabled = prefs.getBoolean(KEY_ROOT_INPUT, defaults.rootInputEnabled),
         knowledgeBase = prefs.getString(KEY_KNOWLEDGE_BASE, defaults.knowledgeBase),
@@ -205,6 +212,7 @@ class UserPreferencesRepository(context: Context) {
         private const val KEY_USE_MAX_STAGE = "use_max_stage"
         private const val KEY_VOLUME_INPUT_MODE = "volume_input_mode"
         private const val KEY_STRUCTURED_FILL_MODE = "structured_fill_mode"
+        private const val KEY_THINKING_DEPTH = "thinking_depth"
         private const val KEY_VIBRATION_ENABLED = "vibration_enabled"
         private const val KEY_VIBRATE_ON_CAPTURE_START = "vibrate_on_capture_start"
         private const val KEY_CAPTURE_VIBRATION_AMPLITUDE = "capture_vibration_amplitude"

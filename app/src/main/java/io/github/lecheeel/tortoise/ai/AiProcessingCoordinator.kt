@@ -127,8 +127,8 @@ internal class AiProcessingCoordinator(
         }
         val processedFile = compressIfNeeded(file) ?: return
         try {
-            val knowledgeBase = userPreferences.preferences.value.knowledgeBase
-            val content = solver.solve(plan, processedFile, knowledgeBase)
+            val prefs = userPreferences.preferences.value
+            val content = solver.solve(plan, processedFile, prefs.knowledgeBase, prefs.thinkingDepth)
             val finalAnswer = normalizeAnswer(content)
             if (finalAnswer.isBlank()) {
                 throw ProviderException(ProviderFailure.RESPONSE)
@@ -164,7 +164,8 @@ internal class AiProcessingCoordinator(
             return
         }
         try {
-            val answer = questionSolver.solve(plan, questions, userPreferences.preferences.value.knowledgeBase)
+            val prefs = userPreferences.preferences.value
+            val answer = questionSolver.solve(plan, questions, prefs.knowledgeBase, prefs.thinkingDepth)
             val answerText = answer.toDisplayText(questions)
             if (!questionBridgeStore.complete(questions.requestId, answer)) {
                 throw ProviderException(ProviderFailure.RESPONSE)
@@ -187,6 +188,7 @@ internal class AiProcessingCoordinator(
             executeStructuredShortcuts(answerText)
             vibrationHelper.vibrateAiSuccessWithAnswer(answerText)
         } catch (e: CancellationException) {
+            questionBridgeStore.fail(questions.requestId, "")
             throw e
         } catch (e: ProviderException) {
             if (questionBridgeStore.snapshot().requestId != questions.requestId) return

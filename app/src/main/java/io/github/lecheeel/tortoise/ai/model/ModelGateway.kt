@@ -30,10 +30,16 @@ internal class ModelGateway(private val client: Call.Factory = httpClient) {
         return models
     }
 
-    suspend fun generate(access: ModelAccess, system: String, prompt: String, image: File? = null): String {
+    suspend fun generate(
+        access: ModelAccess,
+        system: String,
+        prompt: String,
+        image: File? = null,
+        depth: ThinkingDepth = ThinkingDepth.AUTO
+    ): String {
         val isResponses = access.provider == ProviderId.OPENAI
         val imageUrl = image?.let(::imageDataUrl)
-        val payload = generationPayload(access.modelId, system, prompt, imageUrl, isResponses)
+        val payload = generationPayload(access.modelId, system, prompt, imageUrl, isResponses, access.provider, depth)
         val request = request(access.url, if (isResponses) "responses" else "chat/completions", access.key)
             .post(payload.toString().toRequestBody(JSON_TYPE)).build()
         return parseAnswer(execute(request), isResponses)
@@ -115,9 +121,12 @@ internal fun generationPayload(
     system: String,
     prompt: String,
     imageUrl: String?,
-    responses: Boolean
+    responses: Boolean,
+    provider: ProviderId = if (responses) ProviderId.OPENAI else ProviderId.CUSTOM,
+    depth: ThinkingDepth = ThinkingDepth.AUTO
 ): JsonObject = buildJsonObject {
     put("model", model)
+    putThinkingDepth(provider, model, depth)
     if (responses) {
         put("store", false)
         put("instructions", system)

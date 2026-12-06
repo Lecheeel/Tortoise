@@ -11,6 +11,7 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.getSystemService
+import io.github.lecheeel.tortoise.accessibility.VolumeKeyAccessibilityService
 import io.github.lecheeel.tortoise.root.RootPermissionHelper
 
 /**
@@ -168,7 +169,8 @@ class PermissionManager(private val activity: ComponentActivity) {
             accessibilityEnabled = PermissionChecker.isAccessibilityServiceEnabled(activity),
             ignoringBatteryOptimizations = PermissionChecker.isBatteryOptimizationIgnored(activity),
             manageExternalStorageGranted = PermissionChecker.isManageExternalStorageGranted(),
-            hasRootAccess = cachedRootAccess ?: false
+            hasRootAccess = cachedRootAccess ?: false,
+            accessibilityConnected = VolumeKeyAccessibilityService.isConnected
         )
 
         Log.d(TAG, "Current permission state: $state")

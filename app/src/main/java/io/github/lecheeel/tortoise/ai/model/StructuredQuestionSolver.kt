@@ -5,19 +5,26 @@ import io.github.lecheeel.tortoise.core.question.QuestionSet
 import io.github.lecheeel.tortoise.core.question.QuestionProtocol
 
 internal class StructuredQuestionSolver(private val gateway: ModelGateway) {
-    suspend fun solve(plan: ModelPlan, questions: QuestionSet, knowledgeBase: String?): AnswerSet {
+    suspend fun solve(
+        plan: ModelPlan,
+        questions: QuestionSet,
+        knowledgeBase: String?,
+        depth: ThinkingDepth = ThinkingDepth.AUTO
+    ): AnswerSet {
         val questionJson = QuestionProtocol.encode(questions)
         val firstAnswer = gateway.generate(
             plan.first,
             systemPrompt(knowledgeBase),
-            "根据以下题目结构逐题作答，只返回符合约定格式的 JSON。\n\n$questionJson"
+            "根据以下题目结构逐题作答，只返回符合约定格式的 JSON。\n\n$questionJson",
+            depth = depth
         )
         val finalAnswer = plan.second?.let { second ->
             gateway.generate(
                 second,
                 systemPrompt(knowledgeBase),
                 "复核下列结构化题目与候选答案，只修正明确错误。只返回最终答案 JSON。\n\n" +
-                    "题目：\n$questionJson\n\n候选答案：\n$firstAnswer"
+                    "题目：\n$questionJson\n\n候选答案：\n$firstAnswer",
+                depth = depth
             )
         } ?: firstAnswer
         return parseAndValidate(finalAnswer, questions)

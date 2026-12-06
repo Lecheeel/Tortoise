@@ -15,6 +15,34 @@ import java.util.Collections
 
 class ModelGatewayTest {
     @Test
+    fun thinkingDepthPreservesProviderDefaultsAndUsesSupportedRequestFields() {
+        fun payload(provider: ProviderId, id: String, depth: ThinkingDepth) =
+            generationPayload(id, "system", "question", null, provider == ProviderId.OPENAI, provider, depth)
+
+        for (provider in ProviderId.entries) {
+            val model = when (provider) {
+                ProviderId.QWEN -> "qwen4-max"
+                ProviderId.DEEPSEEK -> "deepseek-v4-pro"
+                else -> "gpt-5.4"
+            }
+            val auto = payload(provider, model, ThinkingDepth.AUTO)
+            assertTrue(auto.keys.none { it.contains("thinking") || it.contains("reasoning") })
+        }
+
+        val qwen = payload(ProviderId.QWEN, "qwen3.7-plus", ThinkingDepth.LOW).toString()
+        assertTrue(qwen.contains("\"thinking_budget\":1000"))
+        assertTrue(qwen.contains("\"enable_thinking\":true"))
+        assertFalse(payload(ProviderId.QWEN, "qwen3.7-plus", ThinkingDepth.OFF).containsKey("enable_thinking"))
+        assertTrue(payload(ProviderId.QWEN, "qwen4-max", ThinkingDepth.HIGH).toString().contains("\"reasoning_effort\":\"xhigh\""))
+        assertFalse(payload(ProviderId.QWEN, "qwen4-max", ThinkingDepth.HIGH).containsKey("thinking_budget"))
+        assertTrue(payload(ProviderId.DEEPSEEK, "deepseek-v4-flash", ThinkingDepth.OFF).toString().contains("\"type\":\"disabled\""))
+        assertTrue(payload(ProviderId.OPENAI, "gpt-5.4", ThinkingDepth.OFF).toString().contains("\"effort\":\"none\""))
+        assertTrue(payload(ProviderId.OPENAI, "o3", ThinkingDepth.OFF).toString().contains("\"effort\":\"low\""))
+        assertFalse(payload(ProviderId.CUSTOM, "gpt-5.4", ThinkingDepth.HIGH).containsKey("reasoning"))
+        assertEquals(ThinkingDepth.AUTO, ThinkingDepth.fromPreference(null))
+    }
+
+    @Test
     fun usesPublishedVisionCapabilitiesBeforeModelNameHeuristics() {
         val models = parseCatalog(ProviderId.DEEPSEEK, """
             {"data":[

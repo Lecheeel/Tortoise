@@ -11,6 +11,7 @@ import io.github.lecheeel.tortoise.ui.design.ScreenColumn
 
 @Composable
 internal fun OutputSettingsScreen(viewModel: SettingsViewModel, prefs: UserPreferences) {
+    val unavailable = observeXposedStatus(viewModel).fill.reasonRes()
     ScreenColumn {
         PageHeading(stringResource(R.string.settings_category_output_title), stringResource(R.string.settings_category_output_desc))
         Panel {
@@ -20,8 +21,9 @@ internal fun OutputSettingsScreen(viewModel: SettingsViewModel, prefs: UserPrefe
                 prefs.rootInputEnabled, onChange = viewModel::setRootInputEnabled)
             SettingToggle(
                 R.string.settings_xposed_fill_title,
-                R.string.settings_xposed_fill_desc,
-                prefs.structuredFillMode == StructuredFillMode.XPOSED,
+                unavailable ?: R.string.settings_xposed_fill_desc,
+                unavailable == null && prefs.structuredFillMode == StructuredFillMode.XPOSED,
+                enabled = unavailable == null,
                 onChange = { enabled ->
                     viewModel.setStructuredFillMode(if (enabled) StructuredFillMode.XPOSED else StructuredFillMode.OFF)
                 }

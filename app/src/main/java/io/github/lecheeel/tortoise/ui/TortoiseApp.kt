@@ -130,7 +130,7 @@ internal fun TortoiseApp(
                 AppPage.HOME -> HomeScreen(status, preferences, currentModels, answer, go)
                 AppPage.RESULTS -> ResultsScreen(shared, notify, primaryReady)
                 AppPage.SETTINGS -> SettingsScreen(go)
-                AppPage.MODELS -> ModelsScreen(models, preferences, modelProvider) { modelProvider = it }
+                AppPage.MODELS -> ModelsScreen(models, preferences, modelProvider, settings::setThinkingDepth) { modelProvider = it }
                 AppPage.PERMISSIONS -> PermissionsScreen(
                     status, preferences.volumeInputMode, preferences.structuredFillMode,
                     permissions, updatePermissions, notify

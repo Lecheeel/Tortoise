@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import io.github.lecheeel.tortoise.BuildConfig
 import io.github.lecheeel.tortoise.core.question.FillFailure
 import io.github.lecheeel.tortoise.core.question.FillReceipt
 import io.github.lecheeel.tortoise.core.question.QuestionProtocol
@@ -60,6 +61,7 @@ internal class FixtureQuestionHook(
                 Bundle().apply {
                     putString(KEY_QUESTION_JSON, questionJson)
                     putBinder(KEY_HOST_TOKEN, token)
+                    putInt("version_code", BuildConfig.VERSION_CODE)
                 }
             )
         }.onFailure { xposed.log(Log.WARN, TAG, "Could not register fixture question", it) }.getOrNull() ?: return

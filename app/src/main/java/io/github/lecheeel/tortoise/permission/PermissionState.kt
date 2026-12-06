@@ -9,7 +9,8 @@ data class PermissionState(
     val accessibilityEnabled: Boolean,
     val ignoringBatteryOptimizations: Boolean,
     val manageExternalStorageGranted: Boolean,
-    val hasRootAccess: Boolean
+    val hasRootAccess: Boolean,
+    val accessibilityConnected: Boolean = accessibilityEnabled
 ) {
     val isReadyForMonitoring: Boolean
         get() = runtimePermissionsGranted && accessibilityEnabled && manageExternalStorageGranted && hasRootAccess

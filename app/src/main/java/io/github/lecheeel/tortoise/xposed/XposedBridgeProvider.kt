@@ -79,6 +79,7 @@ class XposedBridgeProvider : ContentProvider() {
         val question = runCatching { QuestionProtocol.decodeQuestionSet(raw) }
             .getOrElse { return Bundle().apply { putString(KEY_ERROR, "invalid_question_payload") } }
         val token = extras.getBinder("host_token") ?: return rejected()
+        if (extras.getInt(KEY_VERSION_CODE) != BuildConfig.VERSION_CODE) return rejected()
         if (!store.registerHost(question, token)) return rejected()
         return Bundle().apply {
             putBoolean(KEY_ACCEPTED, true)
@@ -109,7 +110,9 @@ class XposedBridgeProvider : ContentProvider() {
         if (keyCode !in SUPPORTED_VOLUME_KEYS || action !in SUPPORTED_KEY_ACTIONS) {
             return Bundle().apply { putString(KEY_ERROR, "invalid_key_event") }
         }
-        val mode = preferences.preferences.value.volumeInputMode
+        val prefs = preferences.preferences.value
+        if (!prefs.hasVolumeShortcut(keyCode)) return rejected()
+        val mode = prefs.volumeInputMode
         val accepted = when (mode) {
             VolumeInputMode.XPOSED -> VolumeKeyMonitorService.dispatchXposedKey(keyCode, action, event.getInt(KEY_REPEAT_COUNT))
             VolumeInputMode.ROOT, VolumeInputMode.AUTO -> RootVolumeKeyMonitor.running &&
@@ -137,10 +140,8 @@ class XposedBridgeProvider : ContentProvider() {
 
     private fun isSystemCaller() = Binder.getCallingUid() == Process.SYSTEM_UID
 
-    private fun isSupportedHostCaller(): Boolean {
-        val packages = appContext.packageManager.getPackagesForUid(Binder.getCallingUid()).orEmpty().toSet()
-        return packages.any { it in SUPPORTED_HOST_PACKAGES }
-    }
+    private fun isSupportedHostCaller() =
+        FIXTURE_PACKAGE in appContext.packageManager.getPackagesForUid(Binder.getCallingUid()).orEmpty()
 
     private fun accepted() = Bundle().apply { putBoolean(KEY_ACCEPTED, true) }
     private fun rejected() = Bundle().apply { putString(KEY_ERROR, "caller_not_allowed") }
@@ -179,10 +180,6 @@ class XposedBridgeProvider : ContentProvider() {
         private const val MAX_QUESTION_JSON_CHARS = 100_000
         private val SYSTEM_HOOK_STATES = setOf("installed", "unsupported")
         private val HOST_HOOK_STATES = setOf("fixture")
-        private val SUPPORTED_HOST_PACKAGES = setOf(
-            "io.github.lecheeel.tortoise",
-            FIXTURE_PACKAGE
-        )
         private val SUPPORTED_VOLUME_KEYS = setOf(android.view.KeyEvent.KEYCODE_VOLUME_DOWN, android.view.KeyEvent.KEYCODE_VOLUME_UP)
         private val SUPPORTED_KEY_ACTIONS = setOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)
     }

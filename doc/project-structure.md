@@ -6,11 +6,10 @@
 
 | 路径 | 用途 |
 | --- | --- |
-| `app/` | Tortoise Android 主应用、Compose 界面、模型接入、服务与 Debug API。 |
+| `app/` | Tortoise Android 主应用、Compose 界面、模型接入、服务、libXposed API 102 入口与 Debug API。 |
 | `core/answer/` | 纯 Kotlin/JVM 答案文本协议和清理。 |
 | `core/question/` | 纯 Kotlin/JVM 题型、选项、答案和填充回执协议。 |
 | `fixture/learning/` | 使用合成题目的独立 Android 宿主测试应用。 |
-| `xposed/` | libXposed API 102 模块，接管系统音量键并适配自有宿主测试页。 |
 | `doc/` | 架构、开发和服务商 API 文档。 |
 | `gradle/` | Gradle Wrapper 和集中管理的插件、依赖版本。 |
 | `.github/` | Dependabot 和正式 Release 工作流。 |
@@ -24,7 +23,6 @@ flowchart LR
     app[":app Android 主应用"] --> answer[":core:answer JVM"]
     app --> question[":core:question JVM"]
     fixture[":fixture:learning 测试宿主"] --> question
-    xposed[":xposed libXposed API 102 模块"] --> question
 ```
 
 | 模块 | 责任 | 依赖边界 |
@@ -33,9 +31,8 @@ flowchart LR
 | `:core:answer` | 答案文本规范化与清理。 | Kotlin/JVM。 |
 | `:core:question` | 结构化题目、答案和回执的数据类型、JSON 编解码和基本校验。 | Kotlin/JVM 与 Kotlin Serialization。 |
 | `:fixture:learning` | 本地合成学习页，展示选择题和填空题，暴露确定的题目读取与回填验证入口。 | Android 与 `:core:question`。 |
-| `:xposed` | 系统进程音量键拦截、合成宿主适配与模块元数据。 | `:core:question`，以及不进入 DEX 的 `io.github.libxposed:api:102.0.0` `compileOnly` 依赖。 |
 
-主应用、宿主 fixture 和 Xposed 模块使用独立 `applicationId`、Manifest、APK 与混淆规则。Xposed 的运行时 API 不进入主应用。纯数据协议不引用 Android、WebView、Xposed 或网络 SDK。
+正式发布一个 APK，保留主应用的 `applicationId`。Xposed 入口、模块元数据和混淆规则随主应用打包，框架提供 `compileOnly` 的运行时 API。测试宿主继续独立构建。纯数据协议保持 Kotlin/JVM。
 
 ## 03 · 主应用包与 source set
 

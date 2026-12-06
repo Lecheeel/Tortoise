@@ -28,9 +28,11 @@ import io.github.lecheeel.tortoise.R
 import io.github.lecheeel.tortoise.ai.model.ModelConfiguration
 import io.github.lecheeel.tortoise.ai.model.ModelRole
 import io.github.lecheeel.tortoise.ai.model.ProviderId
+import io.github.lecheeel.tortoise.ai.model.ThinkingDepth
 import io.github.lecheeel.tortoise.ai.model.messageRes
 import io.github.lecheeel.tortoise.data.settings.UserPreferences
 import io.github.lecheeel.tortoise.ui.design.ScreenColumn
+import io.github.lecheeel.tortoise.ui.design.NavigationTile
 import io.github.lecheeel.tortoise.ui.design.SectionTitle
 import kotlinx.coroutines.launch
 
@@ -39,12 +41,14 @@ internal fun ModelsScreen(
     viewModel: ModelSettingsViewModel,
     preferences: UserPreferences,
     provider: ProviderId?,
+    setThinkingDepth: (ThinkingDepth) -> Unit,
     openProvider: (ProviderId) -> Unit
 ) {
     val configuration by viewModel.configuration.collectAsStateWithLifecycle()
     val operations by viewModel.operations.collectAsStateWithLifecycle()
     val selectionError by viewModel.selectionError.collectAsStateWithLifecycle()
     var picking by rememberSaveable { mutableStateOf<ModelRole?>(null) }
+    var pickingDepth by rememberSaveable { mutableStateOf(false) }
     val overviewScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
 
@@ -57,6 +61,12 @@ internal fun ModelsScreen(
                 Text(stringResource(R.string.models_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             RoleGroup(configuration) { picking = it }
+            NavigationTile(
+                stringResource(R.string.thinking_depth_title),
+                stringResource(preferences.thinkingDepth.labelRes()),
+                { pickingDepth = true },
+                R.drawable.ic_ai
+            )
             SectionTitle(stringResource(R.string.models_providers))
             ModelGroup {
                 ProviderId.entries.forEachIndexed { index, id ->
@@ -79,6 +89,10 @@ internal fun ModelsScreen(
         }
     } else {
         ProviderDetailsScreen(provider, configuration, operations[provider], preferences, viewModel)
+    }
+
+    if (pickingDepth) {
+        ThinkingDepthPicker(preferences.thinkingDepth, { pickingDepth = false }, setThinkingDepth)
     }
 
     picking?.let { role ->

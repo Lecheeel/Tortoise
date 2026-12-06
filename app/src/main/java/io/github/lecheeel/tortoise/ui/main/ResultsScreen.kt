@@ -48,6 +48,7 @@ internal fun ResultsScreen(
     val problem by viewModel.latestError.collectAsStateWithLifecycle()
     val history by viewModel.resultHistory.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf<AiResult?>(null) }
+    var screenshot by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val copyLabel = stringResource(R.string.app_copy_answer)
@@ -92,11 +93,18 @@ internal fun ResultsScreen(
                 onClick = { selected = entry })
         }
     }
-    selected?.let { entry ->
+    selected?.takeIf { screenshot == null }?.let { entry ->
         AlertDialog(onDismissRequest = { selected = null }, title = { Text(formatTime(entry.timestamp)) }, text = {
             Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SelectionContainer { Text(entry.answer) }
                 FillReceiptLine(entry)
+                if (entry.screenshotPath.isNotBlank()) {
+                    TextButton(onClick = { screenshot = entry.screenshotPath }) {
+                        Text(stringResource(R.string.history_screenshot_view))
+                    }
+                } else {
+                    Text(stringResource(R.string.history_screenshot_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text(stringResource(R.string.label_ai_meta, formatTime(entry.timestamp), entry.triggerSource, entry.screenshotPath),
                     style = MaterialTheme.typography.bodyMedium)
             }
@@ -104,6 +112,7 @@ internal fun ResultsScreen(
             TextButton(onClick = { copy(entry.answer) }, enabled = entry.answer.isNotBlank()) { Text(stringResource(R.string.app_copy_answer)) }
         }, dismissButton = { TextButton(onClick = { selected = null }) { Text(stringResource(R.string.button_close)) } })
     }
+    screenshot?.let { HistoryScreenshot(it, onClose = { screenshot = null }) }
     if (confirmClear) AlertDialog(
         onDismissRequest = { confirmClear = false },
         title = { Text(stringResource(R.string.button_clear_history)) },

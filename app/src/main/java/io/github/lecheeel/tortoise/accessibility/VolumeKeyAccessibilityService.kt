@@ -2,6 +2,7 @@ package io.github.lecheeel.tortoise.accessibility
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.KeyguardManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -104,8 +105,7 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
      * Called when the service is interrupted.
      */
     override fun onInterrupt() {
-        Log.w(TAG, "Accessibility service interrupted")
-        isServiceReady = false
+        resetGesture()
     }
 
     /**
@@ -128,15 +128,15 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
             lastVolumeKeyCode = event.keyCode
             consumedVolumeKeyEvents.incrementAndGet()
             val inputMode = userPreferencesRepository.preferences.value.volumeInputMode
-            if (inputMode == VolumeInputMode.XPOSED) return super.onKeyEvent(event)
-            if (inputMode == VolumeInputMode.ROOT) {
-                return if (RootVolumeKeyMonitor.running) true else super.onKeyEvent(event)
+            if (!canFilter() || !userPreferencesRepository.preferences.value.hasVolumeShortcut(event.keyCode)) {
+                resetGesture()
+                return false
             }
-            if (inputMode == VolumeInputMode.AUTO && RootVolumeKeyMonitor.running) return true
-            if (MonitorServiceCommands.isPaused(this)) {
-                cancelPendingLongPress()
-                gestures.reset()
-                return super.onKeyEvent(event)
+            if ((inputMode == VolumeInputMode.ROOT || inputMode == VolumeInputMode.AUTO) &&
+                RootVolumeKeyMonitor.running
+            ) {
+                resetGesture()
+                return true
             }
             return when (event.action) {
                 KeyEvent.ACTION_DOWN -> handleVolumeKeyDown(event)
@@ -163,7 +163,7 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
         if (!gestures.onDown(event.keyCode, SystemClock.uptimeMillis())) return true
         cancelPendingLongPress()
         val runnable = Runnable {
-            if (isServiceReady) gestures.onLongPressTimeout(SystemClock.uptimeMillis(), thresholdMs)
+            if (canFilter()) gestures.onLongPressTimeout(SystemClock.uptimeMillis(), thresholdMs)
                 ?.let { executeConfiguredVolumeAction(it, longPress = true) }
         }
         pendingLongPressRunnable = runnable
@@ -178,6 +178,7 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
      * @return true if the key is consumed
      */
     private fun handleVolumeKeyUp(event: KeyEvent): Boolean {
+        if (!gestures.isTracking(event.keyCode)) return false
         cancelPendingLongPress()
         gestures.onUp(event.keyCode)?.let { executeConfiguredVolumeAction(it, longPress = false) }
         return true
@@ -207,6 +208,23 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
         pendingLongPressRunnable = null
     }
 
+    private fun canFilter(): Boolean = isServiceReady &&
+        !MonitorServiceCommands.isPaused(this) &&
+        !getSystemService(KeyguardManager::class.java).isKeyguardLocked &&
+        userPreferencesRepository.preferences.value.volumeInputMode != VolumeInputMode.XPOSED
+
+    private fun resetGesture() {
+        cancelPendingLongPress()
+        gestures.reset()
+    }
+
+    override fun onUnbind(intent: android.content.Intent?): Boolean {
+        isServiceReady = false
+        resetGesture()
+        if (instance === this) setInstance(null)
+        return super.onUnbind(intent)
+    }
+
     /**
      * Called when service is destroyed or disabled.
      */
@@ -219,7 +237,7 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
         if (::userPreferencesRepository.isInitialized) {
             userPreferencesRepository.cleanup()
         }
-        setInstance(null)
+        if (instance === this) setInstance(null)
     }
 
     companion object {
@@ -231,6 +249,8 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
          */
         @Volatile
         private var instance: VolumeKeyAccessibilityService? = null
+
+        internal val isConnected: Boolean get() = instance != null
 
         private val receivedKeyEvents = AtomicLong()
         private val consumedVolumeKeyEvents = AtomicLong()

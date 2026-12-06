@@ -89,6 +89,10 @@
             android:grantUriPermissions="false"
             tools:ignore="ExportedContentProvider" />
 
+        <provider
+            android:name="io.github.libxposed.service.XposedProvider"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
         <!-- Accessibility Service: Captures volume key events globally -->
         <service
             android:name=".accessibility.VolumeKeyAccessibilityService"

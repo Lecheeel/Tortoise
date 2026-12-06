@@ -58,9 +58,12 @@ internal fun PermissionsScreen(
             )
             PermissionRow(
                 R.string.app_permissions_accessibility,
-                state?.accessibilityEnabled,
+                state?.accessibilityConnected,
                 manager::openAccessibilitySettings,
-                required = !structuredMode
+                required = !structuredMode,
+                explanation = R.string.app_permissions_accessibility_unbound.takeIf {
+                    state?.accessibilityEnabled == true && !state.accessibilityConnected
+                }
             )
             PermissionRow(R.string.app_permissions_battery, state?.ignoringBatteryOptimizations, manager::requestBatteryOptimizationExemption)
             PermissionRow(
@@ -94,11 +97,17 @@ internal fun PermissionsScreen(
 }
 
 @Composable
-private fun PermissionRow(label: Int, granted: Boolean?, action: (() -> Unit)? = null, required: Boolean = true) {
+private fun PermissionRow(
+    label: Int,
+    granted: Boolean?,
+    action: (() -> Unit)? = null,
+    required: Boolean = true,
+    explanation: Int? = null
+) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(when {
+            Text(stringResource(explanation ?: when {
                 granted == true -> R.string.app_permissions_granted
                 !required -> R.string.app_permissions_optional
                 granted == false -> R.string.app_permissions_required

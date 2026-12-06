@@ -1,6 +1,8 @@
 package io.github.lecheeel.tortoise.data.settings
 
 import io.github.lecheeel.tortoise.ai.qwen.QwenModels
+import android.view.KeyEvent
+import io.github.lecheeel.tortoise.ai.model.ThinkingDepth
 
 /**
  * User preference settings for AI result shortcuts and model configuration.
@@ -36,5 +38,14 @@ data class UserPreferences(
     val volumeUpClickAction: String = VolumeShortcutAction.REFILL_AND_REPLAY_HAPTIC,
     val volumeDownLongPressAction: String = VolumeShortcutAction.NONE,
     val volumeUpLongPressAction: String = VolumeShortcutAction.REFILL,
-    val volumeLongPressThresholdMs: Long = 650L
-)
+    val volumeLongPressThresholdMs: Long = 650L,
+    val thinkingDepth: ThinkingDepth = ThinkingDepth.AUTO
+) {
+    internal fun hasVolumeShortcut(keyCode: Int): Boolean = when (keyCode) {
+        KeyEvent.KEYCODE_VOLUME_DOWN -> volumeDownClickAction != VolumeShortcutAction.NONE ||
+            volumeDownLongPressAction != VolumeShortcutAction.NONE
+        KeyEvent.KEYCODE_VOLUME_UP -> volumeUpClickAction != VolumeShortcutAction.NONE ||
+            volumeUpLongPressAction != VolumeShortcutAction.NONE
+        else -> false
+    }
+}

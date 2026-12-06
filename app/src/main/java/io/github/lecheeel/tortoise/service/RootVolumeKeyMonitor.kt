@@ -1,6 +1,7 @@
 package io.github.lecheeel.tortoise.service
 
 import android.content.Context
+import android.app.KeyguardManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -17,21 +18,25 @@ internal class RootVolumeKeyMonitor(
     private val onAction: (String) -> Unit
 ) {
     private val preferences = UserPreferencesRepository(context.applicationContext)
+    private val keyguard = context.getSystemService(KeyguardManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private val stopping = AtomicBoolean(false)
     private val gestures = VolumeKeyGestureDetector()
-    private var process: Process? = null
+    @Volatile private var process: Process? = null
     private var longPress: Runnable? = null
 
     fun start(): Boolean {
         if (process != null) return true
         return try {
             stopping.set(false)
-            val startedProcess = ProcessBuilder("su", "-c", "exec getevent -lt")
+            val startedProcess = ProcessBuilder(
+                "su", "-c",
+                "for device in /dev/input/event*; do " +
+                    "if [ -r \"\$device\" ]; then echo TORTOISE_INPUT_READY; exec getevent -lt; fi; done; exit 1"
+            )
                 .redirectErrorStream(true)
                 .start()
             process = startedProcess
-            running = true
             Thread({ readEvents(startedProcess) }, "tortoise-root-volume").apply {
                 isDaemon = true
                 start()
@@ -61,20 +66,20 @@ internal class RootVolumeKeyMonitor(
         try {
             BufferedReader(InputStreamReader(current.inputStream)).useLines { lines ->
                 lines.forEach { line ->
-                    if (!stopping.get()) {
-                        RootVolumeEventParser.parse(line)?.let { event ->
-                            handler.post { handle(event) }
-                        }
+                    if (stopping.get()) return@forEach
+                    if (line == "TORTOISE_INPUT_READY") {
+                        handler.post { if (process === current && !stopping.get()) running = true }
                     }
+                    RootVolumeEventParser.parse(line)?.let { event -> handler.post { handle(event) } }
                 }
             }
         } catch (error: Exception) {
             if (!stopping.get()) Log.e(TAG, "Root volume listener stopped unexpectedly", error)
         } finally {
-            if (!stopping.get()) {
-                running = false
-                process = null
-                handler.post {
+            handler.post {
+                if (process === current && !stopping.get()) {
+                    running = false
+                    process = null
                     cancelLongPress()
                     gestures.reset()
                 }
@@ -83,10 +88,16 @@ internal class RootVolumeKeyMonitor(
     }
 
     private fun handle(event: RootVolumeEvent) {
-        if (stopping.get()) return
+        if (stopping.get() || keyguard.isKeyguardLocked) {
+            cancelLongPress()
+            gestures.reset()
+            return
+        }
         when (event.action) {
             RootVolumeEvent.Action.DOWN -> {
-                if (!gestures.onDown(event.keyCode, SystemClock.uptimeMillis())) return
+                if (!preferences.preferences.value.hasVolumeShortcut(event.keyCode) ||
+                    !gestures.onDown(event.keyCode, SystemClock.uptimeMillis())
+                ) return
                 cancelLongPress()
                 val timeoutMs = preferences.preferences.value.volumeLongPressThresholdMs
                 longPress = Runnable {
@@ -97,6 +108,7 @@ internal class RootVolumeKeyMonitor(
             }
 
             RootVolumeEvent.Action.UP -> {
+                if (!gestures.isTracking(event.keyCode)) return
                 cancelLongPress()
                 gestures.onUp(event.keyCode)?.let { keyCode -> dispatch(keyCode, long = false) }
             }
@@ -104,6 +116,7 @@ internal class RootVolumeKeyMonitor(
     }
 
     private fun dispatch(keyCode: Int, long: Boolean) {
+        if (stopping.get() || keyguard.isKeyguardLocked) return
         val prefs = preferences.preferences.value
         val configured = when (keyCode) {
             android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> if (long) prefs.volumeDownLongPressAction else prefs.volumeDownClickAction

@@ -4,10 +4,13 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.lecheeel.tortoise.data.settings.UserPreferences
+import io.github.lecheeel.tortoise.ai.model.ThinkingDepth
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
 import io.github.lecheeel.tortoise.data.settings.StructuredFillMode
 import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
 import io.github.lecheeel.tortoise.feedback.VibrationHelper
+import io.github.lecheeel.tortoise.xposed.XposedConnection
+import io.github.lecheeel.tortoise.xposed.XposedStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +33,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     val preferences: StateFlow<UserPreferences> = repository.preferences
 
+    private val _xposedStatus = MutableStateFlow(XposedStatus.disconnected)
+    internal val xposedStatus = _xposedStatus.asStateFlow()
+
+    internal suspend fun refreshXposedStatus() {
+        _xposedStatus.value = withContext(Dispatchers.IO) { XposedConnection.read(getApplication()) }
+    }
+
     private val _uploadState = MutableStateFlow<UploadState>(UploadState.Idle)
     val uploadState: StateFlow<UploadState> = _uploadState.asStateFlow()
 
@@ -37,16 +47,30 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { repository.setCopyToClipboardEnabled(enabled) }
     }
 
+    fun setThinkingDepth(depth: ThinkingDepth) = repository.setThinkingDepth(depth)
+
     fun setRootInputEnabled(enabled: Boolean) {
         viewModelScope.launch { repository.setRootInputEnabled(enabled) }
     }
 
     fun setStructuredFillMode(mode: StructuredFillMode) {
-        viewModelScope.launch { repository.setStructuredFillMode(mode) }
+        viewModelScope.launch {
+            if (mode == StructuredFillMode.XPOSED) {
+                refreshXposedStatus()
+                if (xposedStatus.value.fill != XposedStatus.Availability.ACTIVE) return@launch
+            }
+            repository.setStructuredFillMode(mode)
+        }
     }
 
     fun setVolumeInputMode(mode: VolumeInputMode) {
-        viewModelScope.launch { repository.setVolumeInputMode(mode) }
+        viewModelScope.launch {
+            if (mode == VolumeInputMode.XPOSED) {
+                refreshXposedStatus()
+                if (xposedStatus.value.volume != XposedStatus.Availability.ACTIVE) return@launch
+            }
+            repository.setVolumeInputMode(mode)
+        }
     }
 
     fun setVolumeDownClickAction(action: String) {

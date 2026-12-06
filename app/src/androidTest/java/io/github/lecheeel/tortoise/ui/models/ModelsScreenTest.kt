@@ -59,7 +59,7 @@ class ModelsScreenTest {
         try {
             compose.setContent {
                 TortoiseTheme {
-                    ModelsScreen(viewModel, UserPreferences(), provider, { provider = it })
+                    ModelsScreen(viewModel, UserPreferences(), provider, {}) { provider = it }
                 }
             }
             compose.onNodeWithText(app.getString(R.string.models_provider_custom)).performScrollTo().performClick()

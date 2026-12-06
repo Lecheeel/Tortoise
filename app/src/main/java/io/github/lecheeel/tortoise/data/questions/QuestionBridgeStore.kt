@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.IBinder
+import java.util.NoSuchElementException
 import io.github.lecheeel.tortoise.core.question.AnswerSet
 import io.github.lecheeel.tortoise.core.question.FillReceipt
 import io.github.lecheeel.tortoise.core.question.QuestionProtocol
@@ -53,7 +54,13 @@ class QuestionBridgeStore private constructor(context: Context) {
     }
 
     private fun clearHost() {
-        hostDeath?.let { death -> runCatching { hostToken?.unlinkToDeath(death, 0) } }
+        hostDeath?.let { death ->
+            try {
+                hostToken?.unlinkToDeath(death, 0)
+            } catch (_: NoSuchElementException) {
+                // The host has already exited.
+            }
+        }
         hostToken = null
         hostDeath = null
         activeRequestId = null
@@ -93,7 +100,9 @@ class QuestionBridgeStore private constructor(context: Context) {
 
     @Synchronized
     fun fail(requestId: String, reason: String) {
-        if (preferences.getString(KEY_REQUEST_ID, null) != requestId) return
+        if (preferences.getString(KEY_REQUEST_ID, null) != requestId ||
+            preferences.getString(KEY_STATUS, null) != STATUS_PROCESSING
+        ) return
         preferences.edit()
             .putString(KEY_STATUS, STATUS_FAILED)
             .putString(KEY_ERROR, reason)
