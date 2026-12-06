@@ -1,5 +1,7 @@
 package io.github.lecheeel.tortoise.ui.main
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -91,7 +93,7 @@ internal fun HomeScreen(
         } else stringResource(preferences.solveModel.requiredMessageRes)
         NavigationTile(stringResource(role.labelRes()), modelDescription, { navigate(AppPage.MODELS) }, role.iconRes())
         NavigationTile(stringResource(R.string.app_home_shortcuts), stringResource(R.string.settings_volume_shortcuts_desc),
-            { navigate(AppPage.SHORTCUTS) }, R.drawable.ic_settings)
+            { navigate(AppPage.SHORTCUTS) }, R.drawable.ic_settings_shortcuts)
 
         SectionTitle(stringResource(R.string.app_home_recent))
         NavigationTile(stringResource(R.string.app_home_history), answer?.answer?.takeIf { it.isNotBlank() }
@@ -104,15 +106,17 @@ private fun ServiceShortcuts() {
     val running by VolumeKeyMonitorService.isRunning.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val palette = MaterialTheme.colorScheme
+    val statusBackground by animateColorAsState(if (running) palette.primaryContainer else palette.surfaceContainerHigh)
+    val statusForeground by animateColorAsState(if (running) palette.onPrimaryContainer else palette.onSurfaceVariant)
     Panel {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.app_home_monitoring), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Surface(shape = RoundedCornerShape(50),
-                color = if (running) palette.primaryContainer else palette.surfaceContainerHigh,
-                contentColor = if (running) palette.onPrimaryContainer else palette.onSurfaceVariant) {
-                Text(stringResource(if (running) R.string.app_service_running else R.string.app_service_stopped),
-                    Modifier.padding(horizontal = 12.dp, vertical = 5.dp), style = MaterialTheme.typography.labelLarge)
+            Surface(shape = RoundedCornerShape(50), color = statusBackground, contentColor = statusForeground) {
+                Crossfade(running, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)) { active ->
+                    Text(stringResource(if (active) R.string.app_service_running else R.string.app_service_stopped),
+                        style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

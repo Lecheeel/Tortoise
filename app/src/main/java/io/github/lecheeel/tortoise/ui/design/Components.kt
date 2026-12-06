@@ -26,7 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.lecheeel.tortoise.R
 
 @Composable
 internal fun ScreenColumn(scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
@@ -94,7 +96,7 @@ internal fun NavigationTile(
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
-            Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+            AppIcon(R.drawable.ic_chevron_end, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 18.dp)
         }
     }
 }
@@ -103,5 +105,6 @@ internal fun NavigationTile(
 internal fun AppIcon(
     @DrawableRes drawable: Int,
     label: String? = null,
-    tint: androidx.compose.ui.graphics.Color = androidx.compose.material3.LocalContentColor.current
-) = Icon(painterResource(drawable), label, Modifier.size(23.dp), tint)
+    tint: androidx.compose.ui.graphics.Color = androidx.compose.material3.LocalContentColor.current,
+    size: Dp = 23.dp
+) = Icon(painterResource(drawable), label, Modifier.size(size), tint)
