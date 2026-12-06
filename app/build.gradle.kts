@@ -37,8 +37,8 @@ android {
         applicationId = "io.github.lecheeel.tortoise"
         minSdk = 30
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.3.1"
+        versionCode = 7
+        versionName = "1.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -97,6 +97,8 @@ androidComponents {
 dependencies {
     implementation(project(":core:answer"))
     implementation(project(":core:question"))
+    compileOnly(libs.libxposed.api)
+    implementation(libs.libxposed.service)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

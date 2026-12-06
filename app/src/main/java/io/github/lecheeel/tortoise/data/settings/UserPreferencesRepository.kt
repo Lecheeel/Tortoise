@@ -2,6 +2,7 @@ package io.github.lecheeel.tortoise.data.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import io.github.lecheeel.tortoise.data.questions.QuestionBridgeStore
 import io.github.lecheeel.tortoise.ai.qwen.QwenModels
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,8 +45,9 @@ class UserPreferencesRepository(context: Context) {
         putString(KEY_VOLUME_INPUT_MODE, mode.name)
     }
 
-    fun setStructuredFillMode(mode: StructuredFillMode) = updatePreferences {
-        putString(KEY_STRUCTURED_FILL_MODE, mode.name)
+    fun setStructuredFillMode(mode: StructuredFillMode) {
+        updatePreferences { putString(KEY_STRUCTURED_FILL_MODE, mode.name) }
+        QuestionBridgeStore.get(context).notifyAnswerChanged()
     }
 
     fun setVolumeDownClickAction(action: String) = updatePreferences {

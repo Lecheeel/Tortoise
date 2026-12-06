@@ -57,12 +57,12 @@ internal class AiProcessingCoordinator(
     }
 
     fun solveStructuredQuestion(quick: Boolean = false) {
-        val questionJson = questionBridgeStore.snapshot().questionJson
-        if (questionJson.isBlank()) {
-            resultRepository.saveError("当前页面没有读取到结构化题目")
+        val page = questionBridgeStore.snapshot()
+        if (!page.hostActive || page.questionJson.isBlank()) {
+            resultRepository.saveError(context.getString(R.string.model_error_no_active_question))
             return
         }
-        scope.launch { processStructuredQuestion(questionJson, quick) }
+        scope.launch { processStructuredQuestion(page.questionJson, quick) }
     }
 
     fun submitStructuredQuestion(questionJson: String, quick: Boolean = false) {
@@ -154,7 +154,7 @@ internal class AiProcessingCoordinator(
             resultRepository.saveError("页面题目结构无效")
             return
         }
-        questionBridgeStore.markProcessing(questions.requestId)
+        if (!questionBridgeStore.markProcessing(questions.requestId)) return
         val plan = models.plan(quick) ?: run {
             val message = context.getString(
                 if (quick) R.string.model_error_quick_required else R.string.model_error_primary_required

@@ -8,7 +8,7 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.os.Process
-import android.os.SystemClock
+import io.github.lecheeel.tortoise.BuildConfig
 import io.github.lecheeel.tortoise.core.question.QuestionProtocol
 import io.github.lecheeel.tortoise.data.questions.QuestionBridgeStore
 import io.github.lecheeel.tortoise.data.results.LatestResultRepository
@@ -16,36 +16,25 @@ import io.github.lecheeel.tortoise.data.settings.StructuredFillMode
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
 import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
 import io.github.lecheeel.tortoise.service.MonitorServiceCommands
+import io.github.lecheeel.tortoise.service.RootVolumeKeyMonitor
 import io.github.lecheeel.tortoise.service.VolumeKeyMonitorService
 
 /** IPC bridge for the system hook and explicitly supported learning app adapters. */
 class XposedBridgeProvider : ContentProvider() {
     private val appContext: Context
         get() = requireNotNull(context).applicationContext
-    private val store by lazy { QuestionBridgeStore(appContext) }
+    private val store by lazy { QuestionBridgeStore.get(appContext) }
     private val preferences by lazy { UserPreferencesRepository(appContext) }
 
     override fun onCreate(): Boolean = true
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
         return when (method) {
-            METHOD_VOLUME_INPUT_ACTIVE -> if (isSystemCaller()) {
-                Bundle().apply {
-                    putBoolean(
-                        KEY_ENABLED,
-                        preferences.preferences.value.volumeInputMode == VolumeInputMode.XPOSED &&
-                            !MonitorServiceCommands.isPaused(appContext)
-                    )
-                }
-            } else rejected()
-
             METHOD_REPORT_SYSTEM_HOOK -> if (isSystemCaller()) {
                 val state = arg?.takeIf { it in SYSTEM_HOOK_STATES } ?: return rejected()
-                appContext.getSharedPreferences(HOOK_STATUS_PREFERENCES, Context.MODE_PRIVATE)
-                    .edit()
-                    .putString(KEY_SYSTEM_HOOK_STATE, state)
-                    .putLong(KEY_SYSTEM_HOOK_AT, SystemClock.elapsedRealtime())
-                    .apply()
+                val version = extras?.getInt(KEY_VERSION_CODE) ?: return rejected()
+                if (version != BuildConfig.VERSION_CODE) return rejected()
+                SystemHookReport.write(appContext, state, version)
                 accepted()
             } else rejected()
 
@@ -54,6 +43,12 @@ class XposedBridgeProvider : ContentProvider() {
 
             METHOD_SUBMIT_QUESTION -> if (isSupportedHostCaller()) submitQuestion(extras)
             else rejected()
+
+            "leave_question" -> if (isSupportedHostCaller() && arg != null) {
+                val token = extras?.getBinder("host_token") ?: return rejected()
+                store.leave(arg, token)
+                accepted()
+            } else rejected()
 
             METHOD_GET_ANSWER -> if (isSupportedHostCaller()) answerSnapshot(arg)
             else rejected()
@@ -83,18 +78,17 @@ class XposedBridgeProvider : ContentProvider() {
         if (raw.length > MAX_QUESTION_JSON_CHARS) return Bundle().apply { putString(KEY_ERROR, "question_payload_too_large") }
         val question = runCatching { QuestionProtocol.decodeQuestionSet(raw) }
             .getOrElse { return Bundle().apply { putString(KEY_ERROR, "invalid_question_payload") } }
-        val isNew = store.register(question)
+        val token = extras.getBinder("host_token") ?: return rejected()
+        if (!store.registerHost(question, token)) return rejected()
         return Bundle().apply {
             putBoolean(KEY_ACCEPTED, true)
-            putBoolean(KEY_DUPLICATE, !isNew)
-            putBoolean(KEY_FILL_DISABLED, preferences.preferences.value.structuredFillMode != StructuredFillMode.XPOSED)
             putString(KEY_REQUEST_ID, question.requestId)
         }
     }
 
     private fun answerSnapshot(requestId: String?): Bundle {
         val snapshot = store.snapshot()
-        if (requestId.isNullOrBlank() || snapshot.requestId != requestId) {
+        if (requestId.isNullOrBlank() || snapshot.requestId != requestId || !snapshot.hostActive) {
             return Bundle().apply { putString(KEY_ERROR, "request_not_found") }
         }
         return Bundle().apply {
@@ -106,22 +100,22 @@ class XposedBridgeProvider : ContentProvider() {
     }
 
     private fun dispatchVolumeKey(extras: Bundle?): Bundle {
-        if (!VolumeKeyMonitorService.isRunning.value || MonitorServiceCommands.isPaused(appContext) ||
-            preferences.preferences.value.volumeInputMode != VolumeInputMode.XPOSED
-        ) return Bundle().apply { putString(KEY_ERROR, "volume_input_not_active") }
         val event = extras ?: return Bundle().apply { putString(KEY_ERROR, "key_event_required") }
+        if (event.getInt(KEY_VERSION_CODE) != BuildConfig.VERSION_CODE ||
+            !VolumeKeyMonitorService.isRunning.value || MonitorServiceCommands.isPaused(appContext)
+        ) return rejected()
         val keyCode = event.getInt(KEY_KEY_CODE, 0)
         val action = event.getInt(KEY_KEY_ACTION, -1)
         if (keyCode !in SUPPORTED_VOLUME_KEYS || action !in SUPPORTED_KEY_ACTIONS) {
             return Bundle().apply { putString(KEY_ERROR, "invalid_key_event") }
         }
-        val accepted = MonitorServiceCommands.requestXposedVolumeKeyEvent(
-            appContext,
-            keyCode,
-            action,
-            event.getInt(KEY_REPEAT_COUNT, 0),
-            event.getLong(KEY_EVENT_TIME, 0L)
-        )
+        val mode = preferences.preferences.value.volumeInputMode
+        val accepted = when (mode) {
+            VolumeInputMode.XPOSED -> VolumeKeyMonitorService.dispatchXposedKey(keyCode, action, event.getInt(KEY_REPEAT_COUNT))
+            VolumeInputMode.ROOT, VolumeInputMode.AUTO -> RootVolumeKeyMonitor.running &&
+                !event.getBoolean("injected")
+            VolumeInputMode.ACCESSIBILITY -> false
+        }
         return Bundle().apply { putBoolean(KEY_ACCEPTED, accepted) }
     }
 
@@ -160,7 +154,6 @@ class XposedBridgeProvider : ContentProvider() {
         const val AUTHORITY = "io.github.lecheeel.tortoise.xposed"
         const val BRIDGE_URI = "content://$AUTHORITY/bridge"
 
-        const val METHOD_VOLUME_INPUT_ACTIVE = "volume_input_active"
         const val METHOD_REPORT_SYSTEM_HOOK = "report_system_hook"
         const val METHOD_DISPATCH_VOLUME_KEY = "dispatch_volume_key"
         const val METHOD_SUBMIT_QUESTION = "submit_question"
@@ -168,12 +161,9 @@ class XposedBridgeProvider : ContentProvider() {
         const val METHOD_REPORT_RECEIPT = "report_receipt"
         const val METHOD_REPORT_HOST_HOOK = "report_host_hook"
 
-        const val KEY_ENABLED = "enabled"
         const val KEY_QUESTION_JSON = "question_json"
         const val KEY_REQUEST_ID = "request_id"
         const val KEY_ACCEPTED = "accepted"
-        const val KEY_DUPLICATE = "duplicate"
-        const val KEY_FILL_DISABLED = "fill_disabled"
         const val KEY_FILL_ENABLED = "fill_enabled"
         const val KEY_STATUS = "status"
         const val KEY_ANSWER_JSON = "answer_json"
@@ -182,18 +172,16 @@ class XposedBridgeProvider : ContentProvider() {
         const val KEY_KEY_CODE = "key_code"
         const val KEY_KEY_ACTION = "key_action"
         const val KEY_REPEAT_COUNT = "repeat_count"
-        const val KEY_EVENT_TIME = "event_time"
+        const val KEY_VERSION_CODE = "version_code"
 
         private const val HOOK_STATUS_PREFERENCES = "xposed_hook_status"
-        private const val KEY_SYSTEM_HOOK_STATE = "system_hook_state"
-        private const val KEY_SYSTEM_HOOK_AT = "system_hook_elapsed_ms"
         private const val KEY_HOST_HOOK_STATE = "host_hook_state"
         private const val MAX_QUESTION_JSON_CHARS = 100_000
         private val SYSTEM_HOOK_STATES = setOf("installed", "unsupported")
         private val HOST_HOOK_STATES = setOf("fixture")
         private val SUPPORTED_HOST_PACKAGES = setOf(
             "io.github.lecheeel.tortoise",
-            "io.github.lecheeel.tortoise.fixture.learning"
+            FIXTURE_PACKAGE
         )
         private val SUPPORTED_VOLUME_KEYS = setOf(android.view.KeyEvent.KEYCODE_VOLUME_DOWN, android.view.KeyEvent.KEYCODE_VOLUME_UP)
         private val SUPPORTED_KEY_ACTIONS = setOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)

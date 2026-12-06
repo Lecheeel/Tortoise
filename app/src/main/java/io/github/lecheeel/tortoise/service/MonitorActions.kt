@@ -12,7 +12,6 @@ import io.github.lecheeel.tortoise.data.questions.QuestionBridgeStore
 import io.github.lecheeel.tortoise.data.results.LatestResultRepository
 import io.github.lecheeel.tortoise.data.screenshots.FileRepository
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
-import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
 import io.github.lecheeel.tortoise.data.settings.VolumeShortcutAction
 import io.github.lecheeel.tortoise.feedback.VibrationHelper
 import io.github.lecheeel.tortoise.root.RootClipboardHelper
@@ -29,6 +28,7 @@ internal class MonitorActions(context: Context) {
     private lateinit var appContext: Context
     private lateinit var userPreferencesRepository: UserPreferencesRepository
     private lateinit var vibrationHelper: VibrationHelper
+    private lateinit var questions: QuestionBridgeStore
     private val rootInputHelper = RootInputHelper()
 
     init {
@@ -45,6 +45,7 @@ internal class MonitorActions(context: Context) {
         latestResultRepository = LatestResultRepository(context)
         userPreferencesRepository = UserPreferencesRepository(context)
         vibrationHelper = VibrationHelper(context, userPreferencesRepository)
+        questions = QuestionBridgeStore.get(context)
         aiProcessingCoordinator = AiProcessingCoordinator(
             context = context.applicationContext,
             models = ModelSettingsRepository.get(context),
@@ -55,7 +56,7 @@ internal class MonitorActions(context: Context) {
             userPreferences = userPreferencesRepository,
             vibrationHelper = vibrationHelper,
             questionSolver = StructuredQuestionSolver(ModelGateway()),
-            questionBridgeStore = QuestionBridgeStore(context)
+            questionBridgeStore = questions
         )
         screenshotHelper = ScreenshotHelper(FileRepository(context)).apply {
             setCallback(object : ScreenshotHelper.ScreenshotCallback {
@@ -105,7 +106,7 @@ internal class MonitorActions(context: Context) {
      */
     fun executeVolumeShortcut(shortcutAction: String) {
         val normalized = VolumeShortcutAction.normalize(shortcutAction)
-        val useStructuredQuestion = userPreferencesRepository.preferences.value.volumeInputMode == VolumeInputMode.XPOSED
+        val useStructuredQuestion = questions.snapshot().hostActive
         if (normalized == VolumeShortcutAction.SOLVE || normalized == VolumeShortcutAction.QUICK_SOLVE) {
             vibrationHelper.vibrateCaptureStart()
         }

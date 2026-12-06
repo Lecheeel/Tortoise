@@ -6,6 +6,8 @@ internal class VolumeKeyGestureDetector {
 
     private var press: Press? = null
 
+    fun isTracking(keyCode: Int): Boolean = press?.keyCode == keyCode
+
     fun onDown(keyCode: Int, nowMs: Long): Boolean {
         if (press != null) return false
         press = Press(keyCode, nowMs)

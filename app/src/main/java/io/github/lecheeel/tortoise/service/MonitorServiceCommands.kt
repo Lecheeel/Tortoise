@@ -22,17 +22,12 @@ internal object MonitorServiceCommands {
 
     const val ACTION_PROCESS_STRUCTURED_QUESTION = "io.github.lecheeel.tortoise.action.PROCESS_STRUCTURED_QUESTION"
 
-    const val ACTION_XPOSED_VOLUME_KEY = "io.github.lecheeel.tortoise.action.XPOSED_VOLUME_KEY"
 
     const val EXTRA_TRIGGER_SOURCE = "extra.TRIGGER_SOURCE"
 
     const val EXTRA_VOLUME_SHORTCUT_ACTION = "extra.VOLUME_SHORTCUT_ACTION"
 
     const val EXTRA_QUESTION_JSON = "extra.QUESTION_JSON"
-    const val EXTRA_KEY_CODE = "extra.KEY_CODE"
-    const val EXTRA_KEY_ACTION = "extra.KEY_ACTION"
-    const val EXTRA_REPEAT_COUNT = "extra.REPEAT_COUNT"
-    const val EXTRA_EVENT_TIME = "extra.EVENT_TIME"
 
     fun isPaused(context: Context): Boolean = preferences(context).getBoolean(KEY_PAUSED, false)
 
@@ -62,14 +57,6 @@ internal object MonitorServiceCommands {
     fun requestStructuredQuestion(context: Context, questionJson: String) =
         send(context, ACTION_PROCESS_STRUCTURED_QUESTION) {
             putExtra(EXTRA_QUESTION_JSON, questionJson)
-        }
-
-    fun requestXposedVolumeKeyEvent(context: Context, keyCode: Int, action: Int, repeatCount: Int, eventTime: Long) =
-        send(context, ACTION_XPOSED_VOLUME_KEY) {
-            putExtra(EXTRA_KEY_CODE, keyCode)
-            putExtra(EXTRA_KEY_ACTION, action)
-            putExtra(EXTRA_REPEAT_COUNT, repeatCount)
-            putExtra(EXTRA_EVENT_TIME, eventTime)
         }
 
     fun stopService(context: Context): Boolean {

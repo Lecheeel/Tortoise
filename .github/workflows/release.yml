@@ -18,16 +18,16 @@ jobs:
 
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Configure Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
 
       - name: Prepare signing key
         env:
@@ -50,7 +50,6 @@ jobs:
           :app:testReleaseUnitTest
           :app:lintDebug
           :app:assembleRelease
-          :xposed:assembleRelease
           :fixture:learning:assembleDebug
 
       - name: Verify APK architecture, version and signatures
@@ -59,7 +58,6 @@ jobs:
         run: |
           VERSION="${RELEASE_VERSION#v}"
           MAIN_APK="app/build/outputs/apk/release/app-release.apk"
-          XPOSED_APK="xposed/build/outputs/apk/release/xposed-release.apk"
           AAPT="$ANDROID_HOME/build-tools/37.0.0/aapt"
           APK_SIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
           MAIN_VERSION="$("$AAPT" dump badging "$MAIN_APK" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -n 1)"
@@ -72,9 +70,11 @@ jobs:
           abis = sorted({name.split("/")[1] for name in apk.namelist() if name.startswith("lib/") and name.count("/") >= 2})
           if abis != ["arm64-v8a"]:
               raise SystemExit(f"Unexpected native ABIs: {abis}")
+          for metadata in ("java_init.list", "module.prop", "scope.list"):
+              if not apk.read(f"META-INF/xposed/{metadata}").strip():
+                  raise SystemExit(f"Missing Xposed module metadata: {metadata}")
           PY
           "$APK_SIGNER" verify --verbose "$MAIN_APK"
-          "$APK_SIGNER" verify --verbose "$XPOSED_APK"
 
       - name: Publish GitHub Release
         env:
@@ -83,11 +83,8 @@ jobs:
         run: |
           VERSION="${RELEASE_VERSION#v}"
           MAIN_ASSET="Tortoise-v${VERSION}-arm64-v8a.apk"
-          XPOSED_ASSET="Tortoise-Xposed-v${VERSION}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$MAIN_ASSET"
-          cp xposed/build/outputs/apk/release/xposed-release.apk "$XPOSED_ASSET"
           gh release create "$RELEASE_VERSION" \
             "$MAIN_ASSET" \
-            "$XPOSED_ASSET" \
             --title "Tortoise $VERSION" \
             --generate-notes

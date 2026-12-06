@@ -2,24 +2,31 @@ package io.github.lecheeel.tortoise.data.questions
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
+import android.os.IBinder
 import io.github.lecheeel.tortoise.core.question.AnswerSet
 import io.github.lecheeel.tortoise.core.question.FillReceipt
 import io.github.lecheeel.tortoise.core.question.QuestionProtocol
 import io.github.lecheeel.tortoise.core.question.QuestionSet
 
 /** Keeps the current host-page exchange readable by the app and its Xposed adapter. */
-class QuestionBridgeStore(context: Context) {
+class QuestionBridgeStore private constructor(context: Context) {
+    private val resolver = context.contentResolver
     private val preferences: SharedPreferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private var activeRequestId: String? = null
+    private var hostToken: IBinder? = null
+    private var hostDeath: IBinder.DeathRecipient? = null
 
     @Synchronized
     fun register(question: QuestionSet): Boolean {
         val current = snapshot()
-        if (current.requestId == question.requestId && current.questionJson == QuestionProtocol.encode(question)) {
+        val encoded = QuestionProtocol.encode(question)
+        if (current.requestId == question.requestId && current.questionJson == encoded) {
             return false
         }
         preferences.edit()
             .putString(KEY_REQUEST_ID, question.requestId)
-            .putString(KEY_QUESTION_JSON, QuestionProtocol.encode(question))
+            .putString(KEY_QUESTION_JSON, encoded)
             .putString(KEY_STATUS, STATUS_READY)
             .remove(KEY_ANSWER_JSON)
             .remove(KEY_RECEIPT_JSON)
@@ -29,14 +36,43 @@ class QuestionBridgeStore(context: Context) {
     }
 
     @Synchronized
-    fun markProcessing(requestId: String) {
-        if (preferences.getString(KEY_REQUEST_ID, null) != requestId) return
+    fun registerHost(question: QuestionSet, token: IBinder): Boolean {
+        val death = IBinder.DeathRecipient { leave(question.requestId, token) }
+        if (runCatching { token.linkToDeath(death, 0) }.isFailure) return false
+        clearHost()
+        activeRequestId = question.requestId
+        hostToken = token
+        hostDeath = death
+        register(question)
+        return true
+    }
+
+    @Synchronized
+    fun leave(requestId: String, token: IBinder) {
+        if (activeRequestId == requestId && hostToken == token) clearHost()
+    }
+
+    private fun clearHost() {
+        hostDeath?.let { death -> runCatching { hostToken?.unlinkToDeath(death, 0) } }
+        hostToken = null
+        hostDeath = null
+        activeRequestId = null
+    }
+
+    fun notifyAnswerChanged() = resolver.notifyChange(ANSWER_CHANGES, null)
+
+    @Synchronized
+    fun markProcessing(requestId: String): Boolean {
+        if (preferences.getString(KEY_REQUEST_ID, null) != requestId ||
+            preferences.getString(KEY_STATUS, null) == STATUS_PROCESSING
+        ) return false
         preferences.edit()
             .putString(KEY_STATUS, STATUS_PROCESSING)
             .remove(KEY_ANSWER_JSON)
             .remove(KEY_RECEIPT_JSON)
             .remove(KEY_ERROR)
             .apply()
+        return true
     }
 
     @Synchronized
@@ -51,6 +87,7 @@ class QuestionBridgeStore(context: Context) {
             .remove(KEY_RECEIPT_JSON)
             .remove(KEY_ERROR)
             .apply()
+        notifyAnswerChanged()
         return true
     }
 
@@ -91,11 +128,13 @@ class QuestionBridgeStore(context: Context) {
         answerJson = preferences.getString(KEY_ANSWER_JSON, "") ?: "",
         receiptJson = preferences.getString(KEY_RECEIPT_JSON, "") ?: "",
         status = preferences.getString(KEY_STATUS, STATUS_IDLE) ?: STATUS_IDLE,
-        error = preferences.getString(KEY_ERROR, "") ?: ""
+        error = preferences.getString(KEY_ERROR, "") ?: "",
+        hostActive = activeRequestId != null && activeRequestId == preferences.getString(KEY_REQUEST_ID, null)
     )
 
     @Synchronized
     fun clear() {
+        clearHost()
         preferences.edit().clear().apply()
     }
 
@@ -105,10 +144,17 @@ class QuestionBridgeStore(context: Context) {
         val answerJson: String,
         val receiptJson: String,
         val status: String,
-        val error: String
+        val error: String,
+        val hostActive: Boolean
     )
 
     companion object {
+        val ANSWER_CHANGES: Uri = Uri.parse("content://io.github.lecheeel.tortoise.xposed/answer")
+        @Volatile private var instance: QuestionBridgeStore? = null
+
+        fun get(context: Context): QuestionBridgeStore = instance ?: synchronized(this) {
+            instance ?: QuestionBridgeStore(context.applicationContext).also { instance = it }
+        }
         const val STATUS_IDLE = "idle"
         const val STATUS_PENDING = "pending"
         const val STATUS_READY = "ready"

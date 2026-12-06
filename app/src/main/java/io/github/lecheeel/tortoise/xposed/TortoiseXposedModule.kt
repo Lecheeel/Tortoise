@@ -8,6 +8,7 @@ import android.os.Looper
 import android.net.Uri
 import android.util.Log
 import android.view.KeyEvent
+import io.github.lecheeel.tortoise.BuildConfig
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface
@@ -23,6 +24,7 @@ class TortoiseXposedModule : XposedModule() {
             param.classLoader.loadClass("com.android.server.policy.PhoneWindowManager")
         }.getOrElse {
             log(Log.ERROR, TAG, "PhoneWindowManager is unavailable", it)
+            reportSystemHook(context, "unsupported")
             return
         }
         val intercept = policyClass.declaredMethods.firstOrNull { method ->
@@ -43,10 +45,10 @@ class TortoiseXposedModule : XposedModule() {
                 .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
                 .intercept { chain ->
                     val event = chain.args[0] as? KeyEvent
-                    if (event == null || !event.isVolumeKey() || !isTortoiseInputActive(context) || isLocked(context)) {
+                    if (event == null || !event.isVolumeKey() || isLocked(context)) {
                         chain.proceed()
                     } else {
-                        if (dispatchVolumeEvent(context, event)) 0 else chain.proceed()
+                        if (dispatchVolumeEvent(context, event, chain.args[1] as Int)) 0 else chain.proceed()
                     }
                 }
         }.onFailure { log(Log.ERROR, TAG, "Could not install PhoneWindowManager hook", it) }.isSuccess
@@ -63,17 +65,7 @@ class TortoiseXposedModule : XposedModule() {
         FixtureQuestionHook(this, param.classLoader).install()
     }
 
-    private fun isTortoiseInputActive(context: Context): Boolean = runCatching {
-        val response = context.contentResolver.call(
-            BRIDGE_URI,
-            METHOD_VOLUME_INPUT_ACTIVE,
-            null,
-            null
-        )
-        response?.getBoolean(KEY_ENABLED, false) == true
-    }.getOrDefault(false)
-
-    private fun dispatchVolumeEvent(context: Context, event: KeyEvent): Boolean = runCatching {
+    private fun dispatchVolumeEvent(context: Context, event: KeyEvent, policyFlags: Int): Boolean = runCatching {
         val response = context.contentResolver.call(
             BRIDGE_URI,
             METHOD_DISPATCH_VOLUME_KEY,
@@ -82,7 +74,8 @@ class TortoiseXposedModule : XposedModule() {
                 putInt(KEY_KEY_CODE, event.keyCode)
                 putInt(KEY_KEY_ACTION, event.action)
                 putInt(KEY_REPEAT_COUNT, event.repeatCount)
-                putLong(KEY_EVENT_TIME, event.eventTime)
+                putInt(KEY_VERSION_CODE, BuildConfig.VERSION_CODE)
+                putBoolean("injected", policyFlags and FLAG_INJECTED != 0)
             }
         )
         response?.getBoolean(KEY_ACCEPTED, false) == true
@@ -96,7 +89,7 @@ class TortoiseXposedModule : XposedModule() {
                 BRIDGE_URI,
                 METHOD_REPORT_SYSTEM_HOOK,
                 state,
-                Bundle()
+                Bundle().apply { putInt(KEY_VERSION_CODE, BuildConfig.VERSION_CODE) }
             )
                 ?.getBoolean(KEY_ACCEPTED, false) == true
         }.getOrDefault(false)
@@ -125,18 +118,16 @@ class TortoiseXposedModule : XposedModule() {
 
     companion object {
         private const val TAG = "TortoiseXposed"
-        private const val FIXTURE_PACKAGE = "io.github.lecheeel.tortoise.fixture.learning"
         private val BRIDGE_URI = Uri.parse("content://io.github.lecheeel.tortoise.xposed/bridge")
-        private const val METHOD_VOLUME_INPUT_ACTIVE = "volume_input_active"
         private const val METHOD_REPORT_SYSTEM_HOOK = "report_system_hook"
         private const val METHOD_DISPATCH_VOLUME_KEY = "dispatch_volume_key"
-        private const val KEY_ENABLED = "enabled"
         private const val KEY_ACCEPTED = "accepted"
         private const val SYSTEM_HOOK_REPORT_RETRIES = 10
         private const val SYSTEM_HOOK_REPORT_RETRY_DELAY_MS = 1_000L
         private const val KEY_KEY_CODE = "key_code"
         private const val KEY_KEY_ACTION = "key_action"
         private const val KEY_REPEAT_COUNT = "repeat_count"
-        private const val KEY_EVENT_TIME = "event_time"
+        private const val KEY_VERSION_CODE = "version_code"
+        private const val FLAG_INJECTED = 0x01000000
     }
 }

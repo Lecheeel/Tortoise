@@ -2,7 +2,6 @@ package io.github.lecheeel.tortoise.debug
 
 import android.content.Context
 import android.os.Build
-import android.os.SystemClock
 import io.github.lecheeel.tortoise.BuildConfig
 import io.github.lecheeel.tortoise.ai.model.ModelGateway
 import io.github.lecheeel.tortoise.ai.model.ModelReference
@@ -26,6 +25,9 @@ import io.github.lecheeel.tortoise.core.question.AnswerSet
 import io.github.lecheeel.tortoise.core.question.FillReceipt
 import io.github.lecheeel.tortoise.core.question.QuestionProtocol
 import io.github.lecheeel.tortoise.ai.model.toDisplayText
+import io.github.lecheeel.tortoise.xposed.SystemHookReport
+import io.github.lecheeel.tortoise.xposed.XposedConnection
+import io.github.lecheeel.tortoise.xposed.XposedStatus.Availability
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -45,7 +47,7 @@ import kotlinx.serialization.json.putJsonObject
 internal class DebugRoutes(private val context: Context) {
     private val models by lazy { ModelSettingsRepository.get(context) }
     private val results by lazy { LatestResultRepository(context) }
-    private val questionBridge by lazy { QuestionBridgeStore(context) }
+    private val questionBridge by lazy { QuestionBridgeStore.get(context) }
     private val preferences by lazy { UserPreferencesRepository(context) }
     private val vibration by lazy { VibrationHelper(context, preferences) }
     private val gateway = ModelGateway()
@@ -133,11 +135,13 @@ internal class DebugRoutes(private val context: Context) {
 
     private fun xposedDiagnostics() = buildJsonObject {
         val state = context.getSharedPreferences("xposed_hook_status", Context.MODE_PRIVATE)
+        val activation = XposedConnection.read(context)
         put("inputMode", preferences.preferences.value.volumeInputMode.name)
-        val storedSystemState = state.getString("system_hook_state", "unknown") ?: "unknown"
-        val hookAt = state.getLong("system_hook_elapsed_ms", 0L)
-        put("systemHookState", if (hookAt > SystemClock.elapsedRealtime()) "stale" else storedSystemState)
+        put("systemHookState", SystemHookReport.read(context) ?: "unknown")
         put("hostHookState", state.getString("host_hook_state", "unknown") ?: "unknown")
+        put("volumeAvailability", activation.volume.name)
+        put("fillAvailability", activation.fill.name)
+        put("structuredFillMode", preferences.preferences.value.structuredFillMode.name)
         put("monitorRunning", VolumeKeyMonitorService.isRunning.value)
         put("pausedByUser", MonitorServiceCommands.isPaused(context))
     }
@@ -150,6 +154,7 @@ internal class DebugRoutes(private val context: Context) {
         put("answer", state.answerJson)
         put("receipt", state.receiptJson)
         put("error", state.error)
+        put("hostActive", state.hostActive)
     }
 
     private fun registerFixtureQuestion(body: String): DebugResponse {
@@ -249,6 +254,10 @@ internal class DebugRoutes(private val context: Context) {
             .getOrElse { return DebugResponse.error(400, "invalid_input_mode") }
         val mode = VolumeInputMode.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
             ?: return DebugResponse.error(422, "unsupported_input_mode")
+        if (mode == VolumeInputMode.XPOSED) {
+            val status = XposedConnection.read(context).volume
+            if (status != Availability.ACTIVE) return DebugResponse.error(409, status.name.lowercase())
+        }
         preferences.setVolumeInputMode(mode)
         return ok(buildJsonObject { put("inputMode", mode.name) })
     }
@@ -258,6 +267,10 @@ internal class DebugRoutes(private val context: Context) {
             .getOrElse { return DebugResponse.error(400, "invalid_fill_mode") }
         val mode = StructuredFillMode.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
             ?: return DebugResponse.error(422, "unsupported_fill_mode")
+        if (mode == StructuredFillMode.XPOSED) {
+            val status = XposedConnection.read(context).fill
+            if (status != Availability.ACTIVE) return DebugResponse.error(409, status.name.lowercase())
+        }
         preferences.setStructuredFillMode(mode)
         return ok(buildJsonObject { put("structuredFillMode", mode.name) })
     }

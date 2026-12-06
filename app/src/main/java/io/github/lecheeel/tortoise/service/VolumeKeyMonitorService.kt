@@ -69,6 +69,7 @@ class VolumeKeyMonitorService : Service() {
             val inputMode = inputPreferences?.preferences?.value?.volumeInputMode ?: VolumeInputMode.ROOT
             MonitorPermissionInitializer(applicationContext, inputMode).start()
             runningState.value = true
+            instance = this
             Log.i(TAG, "Service initialized successfully")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize service", e)
@@ -96,7 +97,6 @@ class VolumeKeyMonitorService : Service() {
             MonitorServiceCommands.ACTION_PROCESS_STRUCTURED_QUESTION -> actions.processStructuredQuestion(
                 intent.getStringExtra(MonitorServiceCommands.EXTRA_QUESTION_JSON).orEmpty()
             )
-            MonitorServiceCommands.ACTION_XPOSED_VOLUME_KEY -> handleXposedVolumeKey(intent)
             MonitorServiceCommands.ACTION_STOP_SERVICE -> stopSelf()
         }
 
@@ -106,6 +106,7 @@ class VolumeKeyMonitorService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         runningState.value = false
+        instance = null
         serviceScope.cancel()
         cancelXposedLongPress()
         xposedGestures.reset()
@@ -126,25 +127,24 @@ class VolumeKeyMonitorService : Service() {
     }
 
     private fun configureVolumeInput(mode: VolumeInputMode) {
+        cancelXposedLongPress()
+        xposedGestures.reset()
         val rootEnabled = mode == VolumeInputMode.ROOT || mode == VolumeInputMode.AUTO
         if (rootEnabled && rootVolumeMonitor == null) {
             val monitor = RootVolumeKeyMonitor(this) { action ->
-                monitorActions?.executeVolumeShortcut(action)
+                if (!MonitorServiceCommands.isPaused(this)) monitorActions?.executeVolumeShortcut(action)
             }
-            if (monitor.start()) rootVolumeMonitor = monitor
+            if (monitor.start()) rootVolumeMonitor = monitor else monitor.stop()
         } else if (!rootEnabled) {
             rootVolumeMonitor?.stop()
             rootVolumeMonitor = null
         }
     }
 
-    private fun handleXposedVolumeKey(intent: Intent) {
+    private fun handleXposedVolumeKey(keyCode: Int, action: Int, repeatCount: Int) {
         val preferences = inputPreferences?.preferences?.value ?: return
         if (preferences.volumeInputMode != VolumeInputMode.XPOSED || MonitorServiceCommands.isPaused(this)) return
 
-        val keyCode = intent.getIntExtra(MonitorServiceCommands.EXTRA_KEY_CODE, 0)
-        val action = intent.getIntExtra(MonitorServiceCommands.EXTRA_KEY_ACTION, -1)
-        val repeatCount = intent.getIntExtra(MonitorServiceCommands.EXTRA_REPEAT_COUNT, 0)
         xposedReceivedEvents.incrementAndGet()
         lastXposedKeyCode = keyCode
         when (action) {
@@ -158,6 +158,7 @@ class VolumeKeyMonitorService : Service() {
                 }.also { xposedKeyHandler.postDelayed(it, thresholdMs) }
             }
             KeyEvent.ACTION_UP -> {
+                if (!xposedGestures.isTracking(keyCode)) return
                 cancelXposedLongPress()
                 xposedGestures.onUp(keyCode)?.let { executeConfiguredShortcut(it, longPress = false) }
             }
@@ -186,10 +187,16 @@ class VolumeKeyMonitorService : Service() {
 
     companion object {
         private const val TAG = "VolumeKeyMonitorSvc"
+        @Volatile private var instance: VolumeKeyMonitorService? = null
         private val runningState = MutableStateFlow(false)
         internal val isRunning = runningState.asStateFlow()
         private val xposedReceivedEvents = AtomicLong()
         @Volatile private var lastXposedKeyCode: Int = 0
+
+        internal fun dispatchXposedKey(keyCode: Int, action: Int, repeatCount: Int): Boolean {
+            val service = instance ?: return false
+            return service.xposedKeyHandler.post { service.handleXposedVolumeKey(keyCode, action, repeatCount) }
+        }
 
         internal fun debugXposedInputSnapshot() = XposedInputSnapshot(
             receivedEvents = xposedReceivedEvents.get(),
