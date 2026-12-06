@@ -154,6 +154,14 @@
     <string name="history_screenshot_view">View screenshot</string>
     <string name="history_screenshot_unavailable">The screenshot is missing or cannot be opened.</string>
     <string name="history_screenshot_none">This record has no screenshot.</string>
+    <string name="knowledge_files_description">Add images, UTF-8 TXT files and PDFs. Files are stored on this device. When solving a question, their contents are sent to the configured model as reference material.</string>
+    <string name="knowledge_files_add">Add files</string>
+    <string name="knowledge_files_image">Image</string>
+    <string name="knowledge_files_text">TXT document</string>
+    <string name="knowledge_files_pdf">PDF document</string>
+    <string name="knowledge_files_previous_text">Previously imported text</string>
+    <string name="knowledge_files_failed">Could not import %1$d file(s). TXT files can be up to 2 MB. Images and unlocked PDFs can be up to 32 MB each.</string>
+    <string name="knowledge_files_unavailable">Could not access the knowledge library.</string>
     <string name="thinking_depth_title">Thinking depth</string>
     <string name="thinking_depth_off">Off</string>
     <string name="thinking_depth_auto">Auto</string>

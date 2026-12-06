@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.lecheeel.tortoise.data.settings.UserPreferences
+import io.github.lecheeel.tortoise.data.knowledge.KnowledgeLibrary
 import io.github.lecheeel.tortoise.ai.model.ThinkingDepth
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
 import io.github.lecheeel.tortoise.data.settings.StructuredFillMode
@@ -18,7 +19,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.net.Uri
-import java.nio.ByteBuffer
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -42,6 +42,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private val _uploadState = MutableStateFlow<UploadState>(UploadState.Idle)
     val uploadState: StateFlow<UploadState> = _uploadState.asStateFlow()
+    private val library = KnowledgeLibrary.get(application)
+    internal val knowledgeFiles = library.files
+
+    internal fun loadKnowledgeFiles() {
+        if (_uploadState.value != UploadState.Idle) return
+        editKnowledge { library.load(); 0 }
+    }
 
     fun setCopyToClipboardEnabled(enabled: Boolean) {
         viewModelScope.launch { repository.setCopyToClipboardEnabled(enabled) }
@@ -165,29 +172,19 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         vibrationHelper.vibrateAnswerSample("ACD")
     }
 
-    fun uploadFile(uri: Uri) {
+    internal fun uploadFiles(uris: List<Uri>) {
+        if (uris.isNotEmpty()) editKnowledge { library.import(uris) }
+    }
+
+    internal fun removeKnowledgeFile(id: String) = editKnowledge { library.remove(id); 0 }
+
+    private fun editKnowledge(operation: suspend () -> Int) {
         if (_uploadState.value == UploadState.Uploading) return
         _uploadState.value = UploadState.Uploading
         viewModelScope.launch {
             _uploadState.value = try {
-                withContext(Dispatchers.IO) {
-                    val bytes = ByteArray(MAX_DOCUMENT_BYTES + 1)
-                    val size = getApplication<Application>().contentResolver.openInputStream(uri)?.use { stream ->
-                        var count = 0
-                        while (count < bytes.size) {
-                            val read = stream.read(bytes, count, bytes.size - count)
-                            if (read < 0) break
-                            count += read
-                        }
-                        count
-                    } ?: 0
-                    check(size in 1..MAX_DOCUMENT_BYTES)
-                    val content = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes, 0, size)).toString()
-                        .removePrefix("\uFEFF")
-                    check(content.isNotBlank())
-                    repository.setKnowledgeBase(content)
-                }
-                UploadState.Idle
+                val failed = withContext(Dispatchers.IO) { operation() }
+                if (failed == 0) UploadState.Idle else UploadState.ImportFailed(failed)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -207,9 +204,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         repository.cleanup()
     }
 
-    enum class UploadState { Idle, Uploading, Error }
-
-    private companion object {
-        const val MAX_DOCUMENT_BYTES = 100 * 1024
+    sealed interface UploadState {
+        data object Idle : UploadState
+        data object Uploading : UploadState
+        data object Error : UploadState
+        data class ImportFailed(val count: Int) : UploadState
     }
 }

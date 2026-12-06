@@ -15,6 +15,18 @@ import java.util.Collections
 
 class ModelGatewayTest {
     @Test
+    fun includesReferenceImagesAfterTheQuestionInBothApiFormats() {
+        val question = "data:image/png;base64,AA=="
+        val references = listOf("data:image/jpeg;base64,AQ==", "data:image/jpeg;base64,Ag==")
+        for (responses in listOf(false, true)) {
+            val payload = generationPayload("vision", "system", "question", question, responses, referenceImages = references)
+                .toString()
+            val images = listOf(question) + references
+            assertTrue(images.map(payload::indexOf).zipWithNext().all { (first, second) -> first >= 0 && first < second })
+        }
+    }
+
+    @Test
     fun thinkingDepthPreservesProviderDefaultsAndUsesSupportedRequestFields() {
         fun payload(provider: ProviderId, id: String, depth: ThinkingDepth) =
             generationPayload(id, "system", "question", null, provider == ProviderId.OPENAI, provider, depth)

@@ -35,11 +35,12 @@ internal class ModelGateway(private val client: Call.Factory = httpClient) {
         system: String,
         prompt: String,
         image: File? = null,
-        depth: ThinkingDepth = ThinkingDepth.AUTO
+        depth: ThinkingDepth = ThinkingDepth.AUTO,
+        referenceImages: List<String> = emptyList()
     ): String {
         val isResponses = access.provider == ProviderId.OPENAI
         val imageUrl = image?.let(::imageDataUrl)
-        val payload = generationPayload(access.modelId, system, prompt, imageUrl, isResponses, access.provider, depth)
+        val payload = generationPayload(access.modelId, system, prompt, imageUrl, isResponses, access.provider, depth, referenceImages)
         val request = request(access.url, if (isResponses) "responses" else "chat/completions", access.key)
             .post(payload.toString().toRequestBody(JSON_TYPE)).build()
         return parseAnswer(execute(request), isResponses)
@@ -123,8 +124,10 @@ internal fun generationPayload(
     imageUrl: String?,
     responses: Boolean,
     provider: ProviderId = if (responses) ProviderId.OPENAI else ProviderId.CUSTOM,
-    depth: ThinkingDepth = ThinkingDepth.AUTO
+    depth: ThinkingDepth = ThinkingDepth.AUTO,
+    referenceImages: List<String> = emptyList()
 ): JsonObject = buildJsonObject {
+    val images = listOfNotNull(imageUrl) + referenceImages
     put("model", model)
     putThinkingDepth(provider, model, depth)
     if (responses) {
@@ -135,10 +138,10 @@ internal fun generationPayload(
                 put("role", "user")
                 putJsonArray("content") {
                     add(textPart("input_text", prompt))
-                    if (imageUrl != null) add(buildJsonObject {
+                    images.forEach { image -> add(buildJsonObject {
                         put("type", "input_image")
-                        put("image_url", imageUrl)
-                    })
+                        put("image_url", image)
+                    }) }
                 }
             })
         }
@@ -150,15 +153,15 @@ internal fun generationPayload(
             })
             add(buildJsonObject {
                 put("role", "user")
-                if (imageUrl == null) {
+                if (images.isEmpty()) {
                     put("content", prompt)
                 } else {
                     putJsonArray("content") {
                         add(textPart("text", prompt))
-                        add(buildJsonObject {
+                        images.forEach { image -> add(buildJsonObject {
                             put("type", "image_url")
-                            putJsonObject("image_url") { put("url", imageUrl) }
-                        })
+                            putJsonObject("image_url") { put("url", image) }
+                        }) }
                     }
                 }
             })

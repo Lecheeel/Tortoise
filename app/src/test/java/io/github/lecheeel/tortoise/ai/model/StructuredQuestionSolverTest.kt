@@ -4,6 +4,8 @@ import io.github.lecheeel.tortoise.core.question.QuestionItem
 import io.github.lecheeel.tortoise.core.question.QuestionOption
 import io.github.lecheeel.tortoise.core.question.QuestionSet
 import io.github.lecheeel.tortoise.core.question.QuestionType
+import io.github.lecheeel.tortoise.data.knowledge.KnowledgeBatch
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -30,6 +32,40 @@ class StructuredQuestionSolverTest {
             QuestionItem("q2", QuestionType.FILL_IN_BLANK, "The capital of France")
         )
     )
+
+    @Test
+    fun suppliesExtractsFromEveryKnowledgeBatchToTheSolver() = runBlocking {
+        val requests = mutableListOf<String>()
+        val gateway = ModelGateway(OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val buffer = Buffer()
+            requireNotNull(request.body).writeTo(buffer)
+            requests.add(buffer.readUtf8())
+            val answer = when (requests.size) {
+                1 -> "Extract from notes.txt"
+                2 -> "Extract from chapter.pdf"
+                else -> """{"requestId":"fixture-test-1","answers":[{"questionId":"q1","values":["B"]},{"questionId":"q2","values":["Paris"]}]}"""
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("""{"choices":[{"message":{"content":${Json.encodeToString(answer)}}}]}""".toResponseBody())
+                .build()
+        }.build())
+        val model = ModelAccess(ProviderId.QWEN, "https://gateway.example/v1", "fixture-key", "qwen4-max")
+        val attachments = flowOf(
+            KnowledgeBatch("notes.txt\nReference text"),
+            KnowledgeBatch("chapter.pdf · 1/1", listOf("data:image/jpeg;base64,AA=="))
+        )
+
+        val answer = StructuredQuestionSolver(gateway).solve(ModelPlan(model, null), questions, "Old notes", files = attachments)
+
+        assertEquals(questions.requestId, answer.requestId)
+        assertEquals(3, requests.size)
+        assertTrue(requests[0].contains("Reference text"))
+        assertTrue(requests[1].contains("data:image/jpeg;base64,AA=="))
+        assertTrue(requests[2].contains("Extract from notes.txt"))
+        assertTrue(requests[2].contains("Extract from chapter.pdf"))
+        assertTrue(requests[2].contains("Old notes"))
+    }
 
     @Test
     fun solvesStructuredQuestionsWithoutSendingAnImage() = runBlocking {

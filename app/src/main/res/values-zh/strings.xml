@@ -25,7 +25,7 @@
     <string name="notification_monitor_text">音量键快捷操作已启用</string>
     <string name="notification_monitor_title">音量键监听</string>
     <string name="settings_category_about_title">关于</string>
-    <string name="settings_category_knowledge_desc">上传或清除 txt 知识库</string>
+    <string name="settings_category_knowledge_desc">管理参考图片、TXT 和 PDF</string>
     <string name="settings_category_knowledge_title">知识库</string>
     <string name="settings_category_output_desc">复制、回填与输入行为</string>
     <string name="settings_category_output_title">输出方式</string>

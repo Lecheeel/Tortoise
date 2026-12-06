@@ -3,25 +3,30 @@ package io.github.lecheeel.tortoise.ai.model
 import io.github.lecheeel.tortoise.core.question.AnswerSet
 import io.github.lecheeel.tortoise.core.question.QuestionSet
 import io.github.lecheeel.tortoise.core.question.QuestionProtocol
+import io.github.lecheeel.tortoise.data.knowledge.KnowledgeBatch
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 internal class StructuredQuestionSolver(private val gateway: ModelGateway) {
     suspend fun solve(
         plan: ModelPlan,
         questions: QuestionSet,
         knowledgeBase: String?,
-        depth: ThinkingDepth = ThinkingDepth.AUTO
+        depth: ThinkingDepth = ThinkingDepth.AUTO,
+        files: Flow<KnowledgeBatch> = emptyFlow()
     ): AnswerSet {
         val questionJson = QuestionProtocol.encode(questions)
+        val context = KnowledgeContext(gateway).prepare(plan.first, questionJson, null, knowledgeBase, files)
         val firstAnswer = gateway.generate(
             plan.first,
-            systemPrompt(knowledgeBase),
+            systemPrompt(context),
             "根据以下题目结构逐题作答，只返回符合约定格式的 JSON。\n\n$questionJson",
             depth = depth
         )
         val finalAnswer = plan.second?.let { second ->
             gateway.generate(
                 second,
-                systemPrompt(knowledgeBase),
+                systemPrompt(context),
                 "复核下列结构化题目与候选答案，只修正明确错误。只返回最终答案 JSON。\n\n" +
                     "题目：\n$questionJson\n\n候选答案：\n$firstAnswer",
                 depth = depth

@@ -11,6 +11,7 @@ import io.github.lecheeel.tortoise.ai.model.StructuredQuestionSolver
 import io.github.lecheeel.tortoise.ai.model.toDisplayText
 import io.github.lecheeel.tortoise.core.question.QuestionProtocol
 import io.github.lecheeel.tortoise.data.questions.QuestionBridgeStore
+import io.github.lecheeel.tortoise.data.knowledge.KnowledgeLibrary
 import io.github.lecheeel.tortoise.data.settings.StructuredFillMode
 import io.github.lecheeel.tortoise.ai.model.messageRes
 import io.github.lecheeel.tortoise.core.answer.AnswerNormalizer
@@ -128,7 +129,9 @@ internal class AiProcessingCoordinator(
         val processedFile = compressIfNeeded(file) ?: return
         try {
             val prefs = userPreferences.preferences.value
-            val content = solver.solve(plan, processedFile, prefs.knowledgeBase, prefs.thinkingDepth)
+            val content = solver.solve(
+                plan, processedFile, prefs.knowledgeBase, prefs.thinkingDepth, KnowledgeLibrary.get(context).batches()
+            )
             val finalAnswer = normalizeAnswer(content)
             if (finalAnswer.isBlank()) {
                 throw ProviderException(ProviderFailure.RESPONSE)
@@ -165,7 +168,9 @@ internal class AiProcessingCoordinator(
         }
         try {
             val prefs = userPreferences.preferences.value
-            val answer = questionSolver.solve(plan, questions, prefs.knowledgeBase, prefs.thinkingDepth)
+            val answer = questionSolver.solve(
+                plan, questions, prefs.knowledgeBase, prefs.thinkingDepth, KnowledgeLibrary.get(context).batches()
+            )
             val answerText = answer.toDisplayText(questions)
             if (!questionBridgeStore.complete(questions.requestId, answer)) {
                 throw ProviderException(ProviderFailure.RESPONSE)
