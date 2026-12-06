@@ -118,10 +118,22 @@ internal fun ProviderDetailsScreen(
                         val ref = ModelReference(provider, model.id)
                         val roles = ModelRole.entries.filter { configuration.selections[it] == ref }
                         ListItem(onClick = { selectedId = model.id }, enabled = !busy, supportingContent = {
-                            ModelDetails(model, stringResource(model.vision.labelRes()))
-                            roles.forEach { role ->
-                                Text(stringResource(role.labelRes()), color = MaterialTheme.colorScheme.primary,
-                                    style = MaterialTheme.typography.labelMedium)
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                ModelDetails(model, stringResource(model.vision.labelRes()))
+                                if (roles.isNotEmpty()) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        roles.forEach { role ->
+                                            Text(
+                                                stringResource(role.labelRes()),
+                                                color = MaterialTheme.colorScheme.primary,
+                                                style = MaterialTheme.typography.labelMedium
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }) { Text(model.name) }
                     }

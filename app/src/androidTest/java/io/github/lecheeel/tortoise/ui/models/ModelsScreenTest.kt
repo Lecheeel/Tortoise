@@ -5,12 +5,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import io.github.lecheeel.tortoise.R
@@ -26,6 +29,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -98,6 +102,18 @@ class ModelsScreenTest {
                 compose.onNodeWithText("fixture-text").assertDoesNotExist()
                 compose.onNodeWithText(id).performClick()
                 compose.waitUntil(10_000) { repository.state.value.selections[role]?.modelId == id }
+            }
+            compose.runOnIdle { provider = ProviderId.CUSTOM }
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("fixture-vision"))
+            val row = compose.onNodeWithText("fixture-vision").fetchSemanticsNode().boundsInRoot
+            val capability = compose.onAllNodesWithText(app.getString(R.string.models_vision_yes), useUnmergedTree = true)
+                .fetchSemanticsNodes().single { row.contains(it.boundsInRoot.center) }.boundsInRoot
+            val labels = listOf(R.string.models_primary, R.string.models_secondary, R.string.models_quick).map { resource ->
+                compose.onNodeWithText(app.getString(resource), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            }
+            assertTrue(labels.all { it.top >= capability.bottom && row.contains(it.center) })
+            for ((index, label) in labels.withIndex()) {
+                assertTrue(labels.drop(index + 1).none { it.overlaps(label) })
             }
             val file = File(app.noBackupFilesDir, "$name.bin")
             assertFalse(file.readBytes().decodeToString().contains(token))
