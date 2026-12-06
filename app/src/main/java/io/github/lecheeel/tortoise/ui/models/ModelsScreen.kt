@@ -9,6 +9,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,12 +31,14 @@ import io.github.lecheeel.tortoise.R
 import io.github.lecheeel.tortoise.ai.model.ModelConfiguration
 import io.github.lecheeel.tortoise.ai.model.ModelRole
 import io.github.lecheeel.tortoise.ai.model.ProviderId
+import io.github.lecheeel.tortoise.ai.model.SolveModel
 import io.github.lecheeel.tortoise.ai.model.ThinkingDepth
 import io.github.lecheeel.tortoise.ai.model.messageRes
 import io.github.lecheeel.tortoise.data.settings.UserPreferences
 import io.github.lecheeel.tortoise.ui.design.ScreenColumn
 import io.github.lecheeel.tortoise.ui.design.NavigationTile
 import io.github.lecheeel.tortoise.ui.design.SectionTitle
+import io.github.lecheeel.tortoise.ui.settings.SettingToggle
 import kotlinx.coroutines.launch
 
 @Composable
@@ -42,6 +47,8 @@ internal fun ModelsScreen(
     preferences: UserPreferences,
     provider: ProviderId?,
     setThinkingDepth: (ThinkingDepth) -> Unit,
+    setSolveModel: (SolveModel) -> Unit,
+    setSecondaryModelEnabled: (Boolean) -> Unit,
     openProvider: (ProviderId) -> Unit
 ) {
     val configuration by viewModel.configuration.collectAsStateWithLifecycle()
@@ -61,6 +68,7 @@ internal fun ModelsScreen(
                 Text(stringResource(R.string.models_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             RoleGroup(configuration) { picking = it }
+            SolveOptions(configuration, preferences, setSolveModel, setSecondaryModelEnabled)
             NavigationTile(
                 stringResource(R.string.thinking_depth_title),
                 stringResource(preferences.thinkingDepth.labelRes()),
@@ -113,6 +121,48 @@ internal fun ModelsScreen(
 }
 
 @Composable
+private fun SolveOptions(
+    configuration: ModelConfiguration,
+    preferences: UserPreferences,
+    setSolveModel: (SolveModel) -> Unit,
+    setSecondaryModelEnabled: (Boolean) -> Unit
+) {
+    ModelGroup {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.models_solve_title), style = MaterialTheme.typography.titleMedium)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                SolveModel.entries.forEachIndexed { index, choice ->
+                    SegmentedButton(
+                        selected = preferences.solveModel == choice,
+                        onClick = { setSolveModel(choice) },
+                        shape = SegmentedButtonDefaults.itemShape(index, SolveModel.entries.size)
+                    ) {
+                        Text(stringResource(when (choice) {
+                            SolveModel.PRIMARY -> R.string.models_solve_with_primary
+                            SolveModel.QUICK -> R.string.models_solve_with_quick
+                        }))
+                    }
+                }
+            }
+            if (configuration.assignedModel(preferences.solveModel.role) == null) {
+                Text(stringResource(R.string.models_solve_unassigned), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            SettingToggle(
+                title = R.string.models_secondary_enabled,
+                caption = if (preferences.secondaryModelEnabled && configuration.assignedModel(ModelRole.SECONDARY) == null) {
+                    R.string.models_secondary_unassigned
+                } else {
+                    R.string.models_secondary_enabled_desc
+                },
+                checked = preferences.secondaryModelEnabled,
+                onChange = setSecondaryModelEnabled
+            )
+        }
+    }
+}
+
+@Composable
 private fun RoleGroup(configuration: ModelConfiguration, onSelect: (ModelRole) -> Unit) {
     ModelGroup {
         ModelRole.entries.forEachIndexed { index, role ->
@@ -120,7 +170,7 @@ private fun RoleGroup(configuration: ModelConfiguration, onSelect: (ModelRole) -
             val reference = configuration.selections[role]
             val model = reference?.let(configuration::find)
             val selection = if (model == null) {
-                stringResource(if (role == ModelRole.PRIMARY) R.string.models_unassigned else R.string.models_disabled)
+                stringResource(R.string.models_unassigned)
             } else {
                 stringResource(R.string.models_assignment_label, stringResource(reference.provider.labelRes()), model.name)
             }

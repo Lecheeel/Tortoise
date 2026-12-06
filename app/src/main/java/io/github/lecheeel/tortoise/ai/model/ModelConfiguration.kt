@@ -36,6 +36,8 @@ internal data class ModelConfiguration(
 ) {
     fun find(reference: ModelReference): CatalogModel? =
         providers[reference.provider]?.models?.find { it.id == reference.modelId }
+
+    fun assignedModel(role: ModelRole): CatalogModel? = selections[role]?.let(::find)
 }
 
 internal fun CatalogModel.canFill(role: ModelRole): Boolean =

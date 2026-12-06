@@ -5,11 +5,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -18,9 +22,11 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import io.github.lecheeel.tortoise.R
 import io.github.lecheeel.tortoise.ai.model.ModelGateway
+import io.github.lecheeel.tortoise.ai.model.ModelReference
 import io.github.lecheeel.tortoise.ai.model.ModelRole
 import io.github.lecheeel.tortoise.ai.model.ModelSettingsRepository
 import io.github.lecheeel.tortoise.ai.model.ProviderId
+import io.github.lecheeel.tortoise.ai.model.SolveModel
 import io.github.lecheeel.tortoise.data.settings.UserPreferences
 import io.github.lecheeel.tortoise.ui.design.TortoiseTheme
 import okhttp3.OkHttpClient
@@ -60,12 +66,27 @@ class ModelsScreenTest {
         }.build())
         val viewModel = ModelSettingsViewModel(app, repository, gateway)
         var provider by mutableStateOf<ProviderId?>(null)
+        var preferences by mutableStateOf(UserPreferences())
         try {
             compose.setContent {
                 TortoiseTheme {
-                    ModelsScreen(viewModel, UserPreferences(), provider, {}) { provider = it }
+                    ModelsScreen(
+                        viewModel, preferences, provider, {},
+                        { preferences = preferences.copy(solveModel = it) },
+                        { preferences = preferences.copy(secondaryModelEnabled = it) }
+                    ) { provider = it }
                 }
             }
+            compose.onNodeWithText(app.getString(R.string.models_solve_with_primary)).performScrollTo().assertIsSelected()
+            val useQuick = compose.onNodeWithText(app.getString(R.string.models_solve_with_quick))
+            useQuick.performClick()
+            useQuick.assertIsSelected()
+            val enableSecond = compose.onNodeWithContentDescription(app.getString(R.string.models_secondary_enabled))
+            enableSecond.performScrollTo().assertIsOn().performClick()
+            enableSecond.assertIsOff()
+            assertEquals(SolveModel.QUICK, preferences.solveModel)
+            assertFalse(preferences.secondaryModelEnabled)
+
             compose.onNodeWithText(app.getString(R.string.models_provider_custom)).performScrollTo().performClick()
             compose.onNodeWithText(app.getString(R.string.models_configure_connection)).performClick()
             compose.onNode(hasSetTextAction() and hasText(app.getString(R.string.models_endpoint)))
@@ -119,11 +140,27 @@ class ModelsScreenTest {
             assertFalse(file.readBytes().decodeToString().contains(token))
             val restored = ModelSettingsRepository(app, name)
             assertEquals(token, restored.accessForRefresh(ProviderId.CUSTOM)?.key)
-            assertEquals("fixture-vision", restored.plan(quick = true)?.first?.modelId)
-            assertEquals(null, restored.plan(quick = true)?.second)
-            assertEquals("fixture-vision", restored.plan(quick = false)?.second?.modelId)
+            restored.select(ModelRole.QUICK, ModelReference(ProviderId.CUSTOM, "fallback-model"))
+            restored.select(ModelRole.SECONDARY, ModelReference(ProviderId.CUSTOM, "fixture-text"))
+            val defaults = UserPreferences()
+            val mainPlan = requireNotNull(restored.plan(defaults, quickShortcut = false))
+            assertEquals("fixture-vision", mainPlan.first.modelId)
+            assertEquals("fixture-text", mainPlan.second?.modelId)
+            val quickPlan = requireNotNull(restored.plan(preferences, quickShortcut = false))
+            assertEquals("fallback-model", quickPlan.first.modelId)
+            assertEquals(null, quickPlan.second)
+            val quickWithSecond = requireNotNull(restored.plan(preferences.copy(secondaryModelEnabled = true), quickShortcut = false))
+            assertEquals("fallback-model", quickWithSecond.first.modelId)
+            assertEquals("fixture-text", quickWithSecond.second?.modelId)
+            val shortcutPlan = requireNotNull(restored.plan(defaults, quickShortcut = true))
+            assertEquals("fallback-model", shortcutPlan.first.modelId)
+            assertEquals(null, shortcutPlan.second)
+            restored.select(ModelRole.SECONDARY, null)
+            assertEquals(null, requireNotNull(restored.plan(defaults, quickShortcut = false)).second)
+            restored.select(ModelRole.QUICK, null)
+            assertEquals(null, restored.plan(preferences, quickShortcut = false))
             restored.removeProvider(ProviderId.CUSTOM)
-            assertEquals(null, restored.plan(quick = false))
+            assertEquals(null, restored.plan(defaults, quickShortcut = false))
         } finally {
             File(app.noBackupFilesDir, "$name.bin").delete()
             KeyStore.getInstance("AndroidKeyStore").apply {

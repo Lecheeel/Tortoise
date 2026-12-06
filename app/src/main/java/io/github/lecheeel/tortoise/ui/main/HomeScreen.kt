@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.tortoise.R
 import io.github.lecheeel.tortoise.ai.model.ModelConfiguration
-import io.github.lecheeel.tortoise.ai.model.ModelRole
 import io.github.lecheeel.tortoise.data.results.AiResult
 import io.github.lecheeel.tortoise.data.settings.StructuredFillMode
 import io.github.lecheeel.tortoise.data.settings.UserPreferences
@@ -53,9 +52,10 @@ internal fun HomeScreen(
     val xposedStructuredMode = preferences.volumeInputMode == VolumeInputMode.XPOSED &&
         preferences.structuredFillMode == StructuredFillMode.XPOSED
     val ready = permissions?.isReadyForMonitoring(preferences.volumeInputMode, preferences.structuredFillMode) == true
-    val ref = models.selections[ModelRole.PRIMARY]
-    val primary = ref?.let(models::find)
-    val needsModel = ready && primary == null
+    val role = preferences.solveModel.role
+    val ref = models.selections[role]
+    val model = ref?.let(models::find)
+    val needsModel = ready && model == null
     ScreenColumn {
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp))
@@ -71,7 +71,7 @@ internal fun HomeScreen(
                 style = MaterialTheme.typography.headlineMedium, color = Color(0xFFF4F7ED))
             Text(stringResource(when {
                 !ready -> if (xposedStructuredMode) R.string.app_home_xposed_setup_caption else R.string.app_home_setup_caption
-                needsModel -> R.string.app_home_models_empty
+                needsModel -> preferences.solveModel.requiredMessageRes
                 else -> if (xposedStructuredMode) R.string.app_home_xposed_ready_caption else R.string.app_home_ready_caption
             }),
                 style = MaterialTheme.typography.bodyLarge, color = Color(0xFFD9E8DB))
@@ -86,10 +86,10 @@ internal fun HomeScreen(
         ServiceShortcuts()
 
         SectionTitle(stringResource(R.string.app_home_models))
-        val modelDescription = if (ref != null && primary != null) {
-            "${stringResource(ref.provider.labelRes())} · ${primary.name}"
-        } else stringResource(R.string.app_home_models_empty)
-        NavigationTile(stringResource(R.string.models_primary), modelDescription, { navigate(AppPage.MODELS) }, ModelRole.PRIMARY.iconRes())
+        val modelDescription = if (ref != null && model != null) {
+            "${stringResource(ref.provider.labelRes())} · ${model.name}"
+        } else stringResource(preferences.solveModel.requiredMessageRes)
+        NavigationTile(stringResource(role.labelRes()), modelDescription, { navigate(AppPage.MODELS) }, role.iconRes())
         NavigationTile(stringResource(R.string.app_home_shortcuts), stringResource(R.string.settings_volume_shortcuts_desc),
             { navigate(AppPage.SHORTCUTS) }, R.drawable.ic_settings)
 

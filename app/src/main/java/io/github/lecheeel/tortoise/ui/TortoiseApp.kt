@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.tortoise.R
 import io.github.lecheeel.tortoise.ai.model.ProviderId
 import io.github.lecheeel.tortoise.ai.model.ModelRole
+import io.github.lecheeel.tortoise.ai.model.SolveModel
 import io.github.lecheeel.tortoise.permission.PermissionManager
 import io.github.lecheeel.tortoise.permission.PermissionState
 import io.github.lecheeel.tortoise.ui.design.AppIcon
@@ -81,17 +82,22 @@ internal fun TortoiseApp(
     val preferences by settings.preferences.collectAsStateWithLifecycle()
     val currentModels by models.configuration.collectAsStateWithLifecycle()
     val answer by shared.latestResult.collectAsStateWithLifecycle()
+    val problem = shared.latestError.collectAsStateWithLifecycle().value
     val resources = LocalResources.current
     val snackbars = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val notify: (Int) -> Unit = { message -> scope.launch { snackbars.showSnackbar(resources.getString(message)) } }
-    val primaryReference = currentModels.selections[ModelRole.PRIMARY]
-    val primaryReady = primaryReference?.let(currentModels::find) != null
+    val primaryReady = currentModels.assignedModel(ModelRole.PRIMARY) != null
+    val quickReady = currentModels.assignedModel(ModelRole.QUICK) != null
+    val resolvedModelError = when (problem) {
+        stringResource(R.string.model_error_primary_required) -> primaryReady || preferences.solveModel != SolveModel.PRIMARY
+        stringResource(R.string.model_error_solve_quick_required) -> quickReady || preferences.solveModel != SolveModel.QUICK
+        stringResource(R.string.model_error_quick_required) -> quickReady
+        else -> false
+    }
 
-    LaunchedEffect(primaryReady) {
-        if (primaryReady) {
-            shared.clearLatestErrorIf(resources.getString(R.string.model_error_primary_required))
-        }
+    LaunchedEffect(problem, resolvedModelError) {
+        if (resolvedModelError && problem != null) shared.clearLatestErrorIf(problem)
     }
 
     Scaffold(
@@ -128,9 +134,12 @@ internal fun TortoiseApp(
         Box(Modifier.fillMaxSize().padding(insets)) {
             when (page) {
                 AppPage.HOME -> HomeScreen(status, preferences, currentModels, answer, go)
-                AppPage.RESULTS -> ResultsScreen(shared, notify, primaryReady)
+                AppPage.RESULTS -> ResultsScreen(shared, notify, problem.takeUnless { resolvedModelError })
                 AppPage.SETTINGS -> SettingsScreen(go)
-                AppPage.MODELS -> ModelsScreen(models, preferences, modelProvider, settings::setThinkingDepth) { modelProvider = it }
+                AppPage.MODELS -> ModelsScreen(
+                    models, preferences, modelProvider, settings::setThinkingDepth,
+                    settings::setSolveModel, settings::setSecondaryModelEnabled
+                ) { modelProvider = it }
                 AppPage.PERMISSIONS -> PermissionsScreen(
                     status, preferences.volumeInputMode, preferences.structuredFillMode,
                     permissions, updatePermissions, notify

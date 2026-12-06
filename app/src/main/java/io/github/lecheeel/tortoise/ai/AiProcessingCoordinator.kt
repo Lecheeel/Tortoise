@@ -17,6 +17,7 @@ import io.github.lecheeel.tortoise.ai.model.messageRes
 import io.github.lecheeel.tortoise.core.answer.AnswerNormalizer
 import io.github.lecheeel.tortoise.data.results.AiResult
 import io.github.lecheeel.tortoise.data.results.LatestResultRepository
+import io.github.lecheeel.tortoise.data.settings.UserPreferences
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
 import io.github.lecheeel.tortoise.root.RootClipboardHelper
 import io.github.lecheeel.tortoise.root.RootInputHelper
@@ -120,15 +121,13 @@ internal class AiProcessingCoordinator(
 
     private suspend fun processScreenshot(file: File, triggerSource: String) {
         val quick = triggerSource == QUICK_TRIGGER
-        val plan = models.plan(quick) ?: run {
-            resultRepository.saveError(context.getString(
-                if (quick) R.string.model_error_quick_required else R.string.model_error_primary_required
-            ))
+        val prefs = userPreferences.preferences.value
+        val plan = models.plan(prefs, quick) ?: run {
+            resultRepository.saveError(missingModelMessage(prefs, quick))
             return
         }
         val processedFile = compressIfNeeded(file) ?: return
         try {
-            val prefs = userPreferences.preferences.value
             val content = solver.solve(
                 plan, processedFile, prefs.knowledgeBase, prefs.thinkingDepth, KnowledgeLibrary.get(context).batches()
             )
@@ -158,16 +157,14 @@ internal class AiProcessingCoordinator(
             return
         }
         if (!questionBridgeStore.markProcessing(questions.requestId)) return
-        val plan = models.plan(quick) ?: run {
-            val message = context.getString(
-                if (quick) R.string.model_error_quick_required else R.string.model_error_primary_required
-            )
+        val prefs = userPreferences.preferences.value
+        val plan = models.plan(prefs, quick) ?: run {
+            val message = missingModelMessage(prefs, quick)
             questionBridgeStore.fail(questions.requestId, message)
             resultRepository.saveError(message)
             return
         }
         try {
-            val prefs = userPreferences.preferences.value
             val answer = questionSolver.solve(
                 plan, questions, prefs.knowledgeBase, prefs.thinkingDepth, KnowledgeLibrary.get(context).batches()
             )
@@ -208,6 +205,9 @@ internal class AiProcessingCoordinator(
             resultRepository.saveError(message)
         }
     }
+
+    private fun missingModelMessage(preferences: UserPreferences, quickShortcut: Boolean): String =
+        context.getString(if (quickShortcut) R.string.model_error_quick_required else preferences.solveModel.requiredMessageRes)
 
     /**
      * Compresses image if it exceeds the API size limit.

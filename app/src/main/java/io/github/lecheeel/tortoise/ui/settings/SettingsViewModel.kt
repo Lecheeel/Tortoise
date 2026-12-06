@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.lecheeel.tortoise.data.settings.UserPreferences
 import io.github.lecheeel.tortoise.data.knowledge.KnowledgeLibrary
+import io.github.lecheeel.tortoise.ai.model.SolveModel
 import io.github.lecheeel.tortoise.ai.model.ThinkingDepth
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
 import io.github.lecheeel.tortoise.data.settings.StructuredFillMode
@@ -55,6 +56,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setThinkingDepth(depth: ThinkingDepth) = repository.setThinkingDepth(depth)
+
+    fun setSolveModel(model: SolveModel) = repository.setSolveModel(model)
+
+    fun setSecondaryModelEnabled(enabled: Boolean) = repository.setSecondaryModelEnabled(enabled)
 
     fun setRootInputEnabled(enabled: Boolean) {
         viewModelScope.launch { repository.setRootInputEnabled(enabled) }

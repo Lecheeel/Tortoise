@@ -42,10 +42,9 @@ import java.util.Date
 internal fun ResultsScreen(
     viewModel: MainSharedViewModel,
     notify: (Int) -> Unit,
-    primaryModelReady: Boolean
+    problem: String?
 ) {
     val latest by viewModel.latestResult.collectAsStateWithLifecycle()
-    val problem by viewModel.latestError.collectAsStateWithLifecycle()
     val history by viewModel.resultHistory.collectAsStateWithLifecycle()
     var selectedTimestamp by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedPath by rememberSaveable { mutableStateOf<String?>(null) }
@@ -63,8 +62,7 @@ internal fun ResultsScreen(
     }
     ScreenColumn {
         PageHeading(stringResource(R.string.label_ai_latest))
-        problem?.takeUnless { primaryModelReady && it == stringResource(R.string.model_error_primary_required) }
-            ?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Panel {
             val result = latest
             if (result != null) {

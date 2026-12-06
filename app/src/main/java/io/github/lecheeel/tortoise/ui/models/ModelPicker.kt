@@ -109,7 +109,7 @@ internal fun ModelPicker(
                     if (role != ModelRole.PRIMARY) item {
                         ListItem(onClick = { onSelect(null) }, leadingContent = {
                             RadioButton(selected = selected == null, onClick = null)
-                        }) { Text(stringResource(R.string.models_disabled)) }
+                        }) { Text(stringResource(R.string.models_clear_selection)) }
                     }
                     if (entries.isEmpty()) item {
                         Text(stringResource(R.string.models_filter_empty), Modifier.padding(vertical = 14.dp))

@@ -25,10 +25,11 @@ internal class ModelSettingsRepository(context: Context, storageName: String = "
         records.providers[provider]?.let { ModelAccess(provider, it.url, it.key, "") }
     }
 
-    fun plan(quick: Boolean): ModelPlan? = synchronized(lock) {
-        val first = access(if (quick) ModelRole.QUICK else ModelRole.PRIMARY)
-            ?: return@synchronized null
-        ModelPlan(first, if (quick) null else access(ModelRole.SECONDARY))
+    fun plan(preferences: UserPreferences, quickShortcut: Boolean): ModelPlan? = synchronized(lock) {
+        val firstRole = if (quickShortcut) ModelRole.QUICK else preferences.solveModel.role
+        val first = access(firstRole) ?: return@synchronized null
+        val second = if (!quickShortcut && preferences.secondaryModelEnabled) access(ModelRole.SECONDARY) else null
+        ModelPlan(first, second)
     }
 
     fun saveProvider(

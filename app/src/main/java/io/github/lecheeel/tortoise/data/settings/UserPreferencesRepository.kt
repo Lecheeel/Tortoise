@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import io.github.lecheeel.tortoise.data.questions.QuestionBridgeStore
 import io.github.lecheeel.tortoise.ai.qwen.QwenModels
+import io.github.lecheeel.tortoise.ai.model.SolveModel
 import io.github.lecheeel.tortoise.ai.model.ThinkingDepth
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,6 +55,14 @@ class UserPreferencesRepository(context: Context) {
 
     fun setThinkingDepth(depth: ThinkingDepth) = updatePreferences {
         putString(KEY_THINKING_DEPTH, depth.name)
+    }
+
+    fun setSolveModel(model: SolveModel) = updatePreferences {
+        putString(KEY_SOLVE_MODEL, model.name)
+    }
+
+    fun setSecondaryModelEnabled(enabled: Boolean) = updatePreferences {
+        putBoolean(KEY_SECONDARY_MODEL_ENABLED, enabled)
     }
 
     fun setVolumeDownClickAction(action: String) = updatePreferences {
@@ -155,6 +164,8 @@ class UserPreferencesRepository(context: Context) {
 
     private fun loadPreferences(): UserPreferences = UserPreferences(
         thinkingDepth = ThinkingDepth.fromPreference(prefs.getString(KEY_THINKING_DEPTH, null)),
+        solveModel = SolveModel.fromPreference(prefs.getString(KEY_SOLVE_MODEL, null)),
+        secondaryModelEnabled = prefs.getBoolean(KEY_SECONDARY_MODEL_ENABLED, defaults.secondaryModelEnabled),
         copyToClipboardEnabled = prefs.getBoolean(KEY_CLIPBOARD, defaults.copyToClipboardEnabled),
         rootInputEnabled = prefs.getBoolean(KEY_ROOT_INPUT, defaults.rootInputEnabled),
         knowledgeBase = prefs.getString(KEY_KNOWLEDGE_BASE, defaults.knowledgeBase),
@@ -213,6 +224,8 @@ class UserPreferencesRepository(context: Context) {
         private const val KEY_VOLUME_INPUT_MODE = "volume_input_mode"
         private const val KEY_STRUCTURED_FILL_MODE = "structured_fill_mode"
         private const val KEY_THINKING_DEPTH = "thinking_depth"
+        private const val KEY_SOLVE_MODEL = "solve_model"
+        private const val KEY_SECONDARY_MODEL_ENABLED = "secondary_model_enabled"
         private const val KEY_VIBRATION_ENABLED = "vibration_enabled"
         private const val KEY_VIBRATE_ON_CAPTURE_START = "vibrate_on_capture_start"
         private const val KEY_CAPTURE_VIBRATION_AMPLITUDE = "capture_vibration_amplitude"

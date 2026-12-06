@@ -2,6 +2,7 @@ package io.github.lecheeel.tortoise.data.settings
 
 import io.github.lecheeel.tortoise.ai.qwen.QwenModels
 import android.view.KeyEvent
+import io.github.lecheeel.tortoise.ai.model.SolveModel
 import io.github.lecheeel.tortoise.ai.model.ThinkingDepth
 
 /**
@@ -39,7 +40,9 @@ data class UserPreferences(
     val volumeDownLongPressAction: String = VolumeShortcutAction.NONE,
     val volumeUpLongPressAction: String = VolumeShortcutAction.REFILL,
     val volumeLongPressThresholdMs: Long = 650L,
-    val thinkingDepth: ThinkingDepth = ThinkingDepth.AUTO
+    val thinkingDepth: ThinkingDepth = ThinkingDepth.AUTO,
+    val solveModel: SolveModel = SolveModel.PRIMARY,
+    val secondaryModelEnabled: Boolean = true
 ) {
     internal fun hasVolumeShortcut(keyCode: Int): Boolean = when (keyCode) {
         KeyEvent.KEYCODE_VOLUME_DOWN -> volumeDownClickAction != VolumeShortcutAction.NONE ||

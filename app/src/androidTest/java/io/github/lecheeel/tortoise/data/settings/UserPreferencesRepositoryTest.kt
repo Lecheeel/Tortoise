@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.lecheeel.tortoise.ai.model.SolveModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -42,12 +43,16 @@ class UserPreferencesRepositoryTest {
             assertEquals(VolumeShortcutAction.NONE, initial.volumeDownClickAction)
             assertEquals(300L, initial.volumeLongPressThresholdMs)
             assertEquals("previous notes", initial.knowledgeBase)
+            assertEquals(SolveModel.PRIMARY, initial.solveModel)
+            assertEquals(true, initial.secondaryModelEnabled)
 
             instrumentation.runOnMainSync {
                 writer.setVisionModel("qwen3.5-plus")
                 writer.setVolumeLongPressThresholdMs(2000L)
                 writer.setVolumeInputMode(VolumeInputMode.AUTO)
                 writer.setKnowledgeBase("  ")
+                writer.setSolveModel(SolveModel.QUICK)
+                writer.setSecondaryModelEnabled(false)
             }
 
             assertEquals(writer.preferences.value, reader.preferences.value)
@@ -57,6 +62,14 @@ class UserPreferencesRepositoryTest {
             assertEquals("AUTO", stored.getString("volume_input_mode", null))
             assertNull(stored.getString("knowledge_base", null))
             assertNull(reader.preferences.value.knowledgeBase)
+            assertEquals(SolveModel.QUICK, reader.preferences.value.solveModel)
+            assertEquals(false, reader.preferences.value.secondaryModelEnabled)
+            val restored = UserPreferencesRepository(isolatedContext)
+            try {
+                assertEquals(reader.preferences.value, restored.preferences.value)
+            } finally {
+                restored.cleanup()
+            }
         } finally {
             reader.cleanup()
             writer.cleanup()
