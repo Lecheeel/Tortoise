@@ -82,6 +82,8 @@ class ModelsScreenTest {
             compose.onNodeWithText(app.getString(R.string.models_refresh)).performScrollTo().performClick()
             compose.waitUntil(10_000) { repository.state.value.providers.getValue(ProviderId.CUSTOM).catalogVerified }
             assertEquals(3, repository.state.value.providers.getValue(ProviderId.CUSTOM).models.size)
+            compose.onNodeWithText("fixture-text").assertDoesNotExist()
+            compose.onNodeWithText(app.getString(R.string.models_only_vision)).performScrollTo().performClick()
             compose.onNodeWithText("fixture-text").performClick()
             compose.onNodeWithText(app.getString(R.string.models_primary)).assertIsNotEnabled()
             compose.onNodeWithText(app.getString(R.string.models_secondary)).performClick()
@@ -89,9 +91,11 @@ class ModelsScreenTest {
             compose.runOnIdle { provider = null }
             for ((role, resource, id) in listOf(
                 Triple(ModelRole.PRIMARY, R.string.models_primary, "fixture-vision"),
+                Triple(ModelRole.SECONDARY, R.string.models_secondary, "fixture-vision"),
                 Triple(ModelRole.QUICK, R.string.models_quick, "fixture-vision")
             )) {
                 compose.onNodeWithText(app.getString(resource)).performScrollTo().performClick()
+                compose.onNodeWithText("fixture-text").assertDoesNotExist()
                 compose.onNodeWithText(id).performClick()
                 compose.waitUntil(10_000) { repository.state.value.selections[role]?.modelId == id }
             }
@@ -101,7 +105,7 @@ class ModelsScreenTest {
             assertEquals(token, restored.accessForRefresh(ProviderId.CUSTOM)?.key)
             assertEquals("fixture-vision", restored.plan(quick = true)?.first?.modelId)
             assertEquals(null, restored.plan(quick = true)?.second)
-            assertEquals("fixture-text", restored.plan(quick = false)?.second?.modelId)
+            assertEquals("fixture-vision", restored.plan(quick = false)?.second?.modelId)
             restored.removeProvider(ProviderId.CUSTOM)
             assertEquals(null, restored.plan(quick = false))
         } finally {

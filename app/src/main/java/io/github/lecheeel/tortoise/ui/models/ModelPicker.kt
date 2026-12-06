@@ -54,18 +54,17 @@ internal fun ModelPicker(
 ) {
     var query by rememberSaveable(role) { mutableStateOf("") }
     var filter by rememberSaveable(role) { mutableStateOf<ProviderId?>(null) }
-    var verifiedOnly by rememberSaveable(role) { mutableStateOf(false) }
+    var visionOnly by rememberSaveable(role) { mutableStateOf(true) }
     val selected = configuration.selections[role]
-    val screenshotRole = role != ModelRole.SECONDARY
-    val entries = remember(configuration, role, query, filter, verifiedOnly) {
+    val entries = remember(configuration, role, query, filter, visionOnly) {
         configuration.providers.asSequence()
             .filter { (provider, _) -> filter == null || provider == filter }
             .flatMap { (provider, catalog) -> catalog.models.asSequence()
-                .filter { it.canFill(role) && it.matches(query) && (!verifiedOnly || it.vision == VisionSupport.YES) }
+                .filter { it.canFill(role) && it.matches(query) && (!visionOnly || it.vision == VisionSupport.YES) }
                 .map { ModelReference(provider, it.id) to it }
             }.sortedWith(compareBy<Pair<ModelReference, CatalogModel>>(
                 { it.first != selected },
-                { screenshotRole && it.second.vision != VisionSupport.YES },
+                { it.second.vision != VisionSupport.YES },
                 { it.first.provider.ordinal },
                 { it.second.name.lowercase() }
             )).toList()
@@ -103,7 +102,7 @@ internal fun ModelPicker(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.models_matching_count, entries.size),
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (screenshotRole) FilterChip(selected = verifiedOnly, onClick = { verifiedOnly = !verifiedOnly },
+                    FilterChip(selected = visionOnly, onClick = { visionOnly = !visionOnly },
                         label = { Text(stringResource(R.string.models_only_vision)) })
                 }
                 LazyColumn(Modifier.weight(1f, fill = false)) {

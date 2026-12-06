@@ -60,7 +60,7 @@ private fun JsonObject.modalities(direction: String, nativeKey: String): Set<Str
         ?.takeIf { it.isNotEmpty() }
 }
 
-private fun inferredVision(id: String, provider: ProviderId): VisionSupport = when (provider) {
+internal fun inferredVision(id: String, provider: ProviderId): VisionSupport = when (provider) {
     ProviderId.DEEPSEEK -> when {
         id.startsWith("deepseek-flash") || id.contains("vision") || id.startsWith("deepseek-v4.1-flash") -> VisionSupport.YES
         id in listOf("deepseek-chat", "deepseek-reasoner", "deepseek-v4-pro") -> VisionSupport.NO
@@ -72,11 +72,17 @@ private fun inferredVision(id: String, provider: ProviderId): VisionSupport = wh
         else -> VisionSupport.UNKNOWN
     }
     ProviderId.QWEN -> when {
-        id.startsWith("qwen4") || id.contains("-vl") || id.contains("vision") || id.contains("-omni") -> VisionSupport.YES
+        QWEN_VISION_FAMILIES.any { id == it || id.startsWith("$it-") } ||
+            id.contains("-vl") || id.contains("vision") || id.contains("-omni") -> VisionSupport.YES
         else -> VisionSupport.UNKNOWN
     }
     ProviderId.CUSTOM -> VisionSupport.UNKNOWN
 }
+
+private val QWEN_VISION_FAMILIES = listOf(
+    "qwen4-max", "qwen3.8-max", "qwen3.8-flash", "qwen3.7-plus", "qwen3.7-flash",
+    "qwen3.6-plus", "qwen3.6-flash", "qwen3.5-plus", "qwen3.5-flash"
+)
 
 private fun isNonChat(id: String, provider: ProviderId): Boolean {
     val nonChat = listOf("embedding", "rerank", "moderation", "text-to-speech", "transcribe", "whisper", "realtime")

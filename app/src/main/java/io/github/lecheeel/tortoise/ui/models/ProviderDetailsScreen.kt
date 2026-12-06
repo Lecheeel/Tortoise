@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +39,7 @@ import io.github.lecheeel.tortoise.ai.model.ModelReference
 import io.github.lecheeel.tortoise.ai.model.ModelRole
 import io.github.lecheeel.tortoise.ai.model.ProviderCatalog
 import io.github.lecheeel.tortoise.ai.model.ProviderId
+import io.github.lecheeel.tortoise.ai.model.VisionSupport
 import io.github.lecheeel.tortoise.ai.model.canFill
 import io.github.lecheeel.tortoise.ai.model.messageRes
 import io.github.lecheeel.tortoise.data.settings.UserPreferences
@@ -60,8 +62,11 @@ internal fun ProviderDetailsScreen(
     var selectedId by rememberSaveable(provider) { mutableStateOf<String?>(null) }
     var removeId by rememberSaveable(provider) { mutableStateOf<String?>(null) }
     var query by rememberSaveable(provider) { mutableStateOf("") }
-    val filtered = remember(catalog, query) {
-        catalog?.models.orEmpty().filter { it.matches(query) }.sortedBy { it.name.lowercase() }
+    var visionOnly by rememberSaveable(provider) { mutableStateOf(true) }
+    val filtered = remember(catalog, query, visionOnly) {
+        catalog?.models.orEmpty()
+            .filter { it.matches(query) && (!visionOnly || it.vision == VisionSupport.YES) }
+            .sortedBy { it.name.lowercase() }
     }
 
     LaunchedEffect(operation) {
@@ -100,6 +105,10 @@ internal fun ProviderDetailsScreen(
                     item { Text(stringResource(R.string.models_catalog_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 } else {
                     item { ModelSearch(query, { query = it }) }
+                    item {
+                        FilterChip(selected = visionOnly, onClick = { visionOnly = !visionOnly },
+                            label = { Text(stringResource(R.string.models_only_vision)) })
+                    }
                     item {
                         Text(stringResource(R.string.models_matching_count, filtered.size), color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelLarge)

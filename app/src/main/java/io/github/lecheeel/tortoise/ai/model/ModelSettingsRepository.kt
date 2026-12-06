@@ -123,7 +123,14 @@ internal class ModelSettingsRepository(context: Context, storageName: String = "
     }
 
     private fun snapshot() = ModelConfiguration(
-        providers = records.providers.mapValues { (_, stored) -> ProviderCatalog(stored.url, stored.models, stored.catalogVerified) },
+        providers = records.providers.mapValues { (provider, stored) ->
+            val models = stored.models.map { model ->
+                if (!model.manual && model.vision == VisionSupport.UNKNOWN) {
+                    model.copy(vision = inferredVision(model.id.lowercase(), provider))
+                } else model
+            }
+            ProviderCatalog(stored.url, models, stored.catalogVerified)
+        },
         selections = records.selections,
         storageUnavailable = readFailed
     )
