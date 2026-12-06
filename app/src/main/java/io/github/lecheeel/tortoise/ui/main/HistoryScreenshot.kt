@@ -3,11 +3,14 @@ package io.github.lecheeel.tortoise.ui.main
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
@@ -36,11 +39,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun HistoryScreenshot(path: String, onClose: () -> Unit) {
-    val image by produceState<ImageLoad>(ImageLoad.Loading, path) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { decodeScreenshot(path) }.getOrNull()?.let(ImageLoad::Loaded) ?: ImageLoad.Missing
-        }
-    }
+    val image = loadScreenshot(path, maxPixels = 8_000_000)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.padding(12.dp)) {
@@ -56,6 +55,30 @@ internal fun HistoryScreenshot(path: String, onClose: () -> Unit) {
         }
     }
 }
+
+@Composable
+internal fun HistoryScreenshotPreview(path: String, onOpen: () -> Unit) {
+    val image = loadScreenshot(path, maxPixels = 180_000)
+    val label = stringResource(R.string.history_screenshot_view)
+    when (image) {
+        ImageLoad.Loading -> CircularProgressIndicator()
+        ImageLoad.Missing -> Text(stringResource(R.string.history_screenshot_unavailable))
+        is ImageLoad.Loaded -> {
+            val thumbnail = remember(image.bitmap) { image.bitmap.asImageBitmap() }
+            Image(thumbnail, stringResource(R.string.history_screenshot),
+                Modifier.fillMaxWidth().height(130.dp).clickable(onClickLabel = label, onClick = onOpen))
+            TextButton(onClick = onOpen) { Text(label) }
+        }
+    }
+}
+
+@Composable
+private fun loadScreenshot(path: String, maxPixels: Long): ImageLoad =
+    produceState<ImageLoad>(ImageLoad.Loading, path, maxPixels) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { decodeScreenshot(path, maxPixels) }.getOrNull()?.let(ImageLoad::Loaded) ?: ImageLoad.Missing
+        }
+    }.value
 
 @Composable
 private fun ZoomableScreenshot(bitmap: Bitmap) {
@@ -76,12 +99,12 @@ private fun ZoomableScreenshot(bitmap: Bitmap) {
     }
 }
 
-internal fun decodeScreenshot(path: String): Bitmap? {
+internal fun decodeScreenshot(path: String, maxPixels: Long = 8_000_000): Bitmap? {
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(path, options)
     if (options.outWidth <= 0 || options.outHeight <= 0) return null
     var sample = 1
-    while ((options.outWidth / sample).toLong() * (options.outHeight / sample) > 8_000_000L) sample *= 2
+    while ((options.outWidth / sample).toLong() * (options.outHeight / sample) > maxPixels) sample *= 2
     options.inSampleSize = sample
     options.inJustDecodeBounds = false
     return BitmapFactory.decodeFile(path, options)

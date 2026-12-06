@@ -47,8 +47,10 @@ internal fun ResultsScreen(
     val latest by viewModel.latestResult.collectAsStateWithLifecycle()
     val problem by viewModel.latestError.collectAsStateWithLifecycle()
     val history by viewModel.resultHistory.collectAsStateWithLifecycle()
-    var selected by remember { mutableStateOf<AiResult?>(null) }
-    var screenshot by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedTimestamp by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var showScreenshot by rememberSaveable { mutableStateOf(false) }
+    val selected = history.firstOrNull { it.timestamp == selectedTimestamp && it.screenshotPath == selectedPath }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val copyLabel = stringResource(R.string.app_copy_answer)
@@ -90,29 +92,45 @@ internal fun ResultsScreen(
         if (history.isEmpty()) Text(stringResource(R.string.text_history_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
         for (entry in history) {
             NavigationTile(formatTime(entry.timestamp), entry.answer.ifBlank { stringResource(R.string.notification_ai_empty_answer_text) },
-                onClick = { selected = entry })
+                onClick = {
+                    selectedTimestamp = entry.timestamp
+                    selectedPath = entry.screenshotPath
+                    showScreenshot = false
+                })
         }
     }
-    selected?.takeIf { screenshot == null }?.let { entry ->
-        AlertDialog(onDismissRequest = { selected = null }, title = { Text(formatTime(entry.timestamp)) }, text = {
-            Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SelectionContainer { Text(entry.answer) }
-                FillReceiptLine(entry)
-                if (entry.screenshotPath.isNotBlank()) {
-                    TextButton(onClick = { screenshot = entry.screenshotPath }) {
-                        Text(stringResource(R.string.history_screenshot_view))
+    selected?.let { entry ->
+        if (showScreenshot) {
+            HistoryScreenshot(entry.screenshotPath, onClose = { showScreenshot = false })
+        } else {
+            AlertDialog(
+                onDismissRequest = { selectedTimestamp = null },
+                title = { Text(formatTime(entry.timestamp)) },
+                text = {
+                    Column(
+                        Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (entry.screenshotPath.isNotBlank()) {
+                            HistoryScreenshotPreview(entry.screenshotPath) { showScreenshot = true }
+                        } else {
+                            Text(stringResource(R.string.history_screenshot_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        SelectionContainer { Text(entry.answer) }
+                        FillReceiptLine(entry)
                     }
-                } else {
-                    Text(stringResource(R.string.history_screenshot_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                },
+                confirmButton = {
+                    TextButton(onClick = { copy(entry.answer) }, enabled = entry.answer.isNotBlank()) {
+                        Text(stringResource(R.string.app_copy_answer))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { selectedTimestamp = null }) { Text(stringResource(R.string.button_close)) }
                 }
-                Text(stringResource(R.string.label_ai_meta, formatTime(entry.timestamp), entry.triggerSource, entry.screenshotPath),
-                    style = MaterialTheme.typography.bodyMedium)
-            }
-        }, confirmButton = {
-            TextButton(onClick = { copy(entry.answer) }, enabled = entry.answer.isNotBlank()) { Text(stringResource(R.string.app_copy_answer)) }
-        }, dismissButton = { TextButton(onClick = { selected = null }) { Text(stringResource(R.string.button_close)) } })
+            )
+        }
     }
-    screenshot?.let { HistoryScreenshot(it, onClose = { screenshot = null }) }
     if (confirmClear) AlertDialog(
         onDismissRequest = { confirmClear = false },
         title = { Text(stringResource(R.string.button_clear_history)) },
