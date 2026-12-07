@@ -67,7 +67,7 @@
             android:stopWithTask="false">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Volume key monitoring for accessibility screenshot capture" />
+                android:value="Volume key monitoring for screenshot capture and answer shortcuts" />
         </service>
 
         <!-- Cross-UID bridge for the system hook and fixture; each call validates its Binder caller. -->
@@ -82,7 +82,7 @@
             android:name="io.github.libxposed.service.XposedProvider"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
-        <!-- Accessibility Service: Captures volume key events globally -->
+        <!-- Accessibility Service: Edits the currently focused text field -->
         <service
             android:name=".accessibility.VolumeKeyAccessibilityService"
             android:enabled="true"

@@ -13,14 +13,6 @@ import android.view.KeyEvent
 import androidx.core.app.ServiceCompat
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
 import io.github.lecheeel.tortoise.data.settings.VolumeShortcutAction
-import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.atomic.AtomicLong
@@ -29,12 +21,10 @@ import java.util.concurrent.atomic.AtomicLong
 class VolumeKeyMonitorService : Service() {
 
     private var monitorActions: MonitorActions? = null
-    private var rootVolumeMonitor: RootVolumeKeyMonitor? = null
     private var inputPreferences: UserPreferencesRepository? = null
     private val xposedGestures = VolumeKeyGestureDetector()
     private val xposedKeyHandler = Handler(Looper.getMainLooper())
     private var xposedLongPress: Runnable? = null
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
         super.onCreate()
@@ -62,9 +52,6 @@ class VolumeKeyMonitorService : Service() {
 
             monitorActions = MonitorActions(this)
             inputPreferences = UserPreferencesRepository(this)
-            serviceScope.launch {
-                inputPreferences?.preferences?.map { it.volumeInputMode }?.distinctUntilChanged()?.collect(::configureVolumeInput)
-            }
             runningState.value = true
             instance = this
             Log.i(TAG, "Service initialized successfully")
@@ -104,11 +91,8 @@ class VolumeKeyMonitorService : Service() {
         super.onDestroy()
         runningState.value = false
         instance = null
-        serviceScope.cancel()
         cancelXposedLongPress()
         xposedGestures.reset()
-        rootVolumeMonitor?.stop()
-        rootVolumeMonitor = null
         inputPreferences?.cleanup()
         inputPreferences = null
         releaseActions()
@@ -123,24 +107,9 @@ class VolumeKeyMonitorService : Service() {
         actions?.cleanup()
     }
 
-    private fun configureVolumeInput(mode: VolumeInputMode) {
-        cancelXposedLongPress()
-        xposedGestures.reset()
-        val rootEnabled = mode == VolumeInputMode.ROOT || mode == VolumeInputMode.AUTO
-        if (rootEnabled && rootVolumeMonitor == null) {
-            val monitor = RootVolumeKeyMonitor(this) { action ->
-                if (!MonitorServiceCommands.isPaused(this)) monitorActions?.executeVolumeShortcut(action)
-            }
-            if (monitor.start()) rootVolumeMonitor = monitor else monitor.stop()
-        } else if (!rootEnabled) {
-            rootVolumeMonitor?.stop()
-            rootVolumeMonitor = null
-        }
-    }
-
     private fun handleXposedVolumeKey(keyCode: Int, action: Int, repeatCount: Int) {
         val preferences = inputPreferences?.preferences?.value ?: return
-        if (preferences.volumeInputMode != VolumeInputMode.XPOSED || MonitorServiceCommands.isPaused(this)) return
+        if (MonitorServiceCommands.isPaused(this)) return
 
         xposedReceivedEvents.incrementAndGet()
         lastXposedKeyCode = keyCode

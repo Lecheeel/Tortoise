@@ -14,9 +14,8 @@ import io.github.lecheeel.tortoise.data.questions.QuestionBridgeStore
 import io.github.lecheeel.tortoise.data.results.LatestResultRepository
 import io.github.lecheeel.tortoise.data.settings.StructuredFillMode
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
-import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
+import io.github.lecheeel.tortoise.permission.PermissionSetup
 import io.github.lecheeel.tortoise.service.MonitorServiceCommands
-import io.github.lecheeel.tortoise.service.RootVolumeKeyMonitor
 import io.github.lecheeel.tortoise.service.VolumeKeyMonitorService
 
 /** IPC bridge for the system hook and explicitly supported learning app adapters. */
@@ -103,6 +102,7 @@ class XposedBridgeProvider : ContentProvider() {
     private fun dispatchVolumeKey(extras: Bundle?): Bundle {
         val event = extras ?: return Bundle().apply { putString(KEY_ERROR, "key_event_required") }
         if (event.getInt(KEY_VERSION_CODE) != BuildConfig.VERSION_CODE ||
+            !PermissionSetup.isCompleted(appContext) ||
             !VolumeKeyMonitorService.isRunning.value || MonitorServiceCommands.isPaused(appContext)
         ) return rejected()
         val keyCode = event.getInt(KEY_KEY_CODE, 0)
@@ -112,13 +112,7 @@ class XposedBridgeProvider : ContentProvider() {
         }
         val prefs = preferences.preferences.value
         if (!prefs.hasVolumeShortcut(keyCode)) return rejected()
-        val mode = prefs.volumeInputMode
-        val accepted = when (mode) {
-            VolumeInputMode.XPOSED -> VolumeKeyMonitorService.dispatchXposedKey(keyCode, action, event.getInt(KEY_REPEAT_COUNT))
-            VolumeInputMode.ROOT, VolumeInputMode.AUTO -> RootVolumeKeyMonitor.running &&
-                !event.getBoolean("injected")
-            VolumeInputMode.ACCESSIBILITY -> false
-        }
+        val accepted = VolumeKeyMonitorService.dispatchXposedKey(keyCode, action, event.getInt(KEY_REPEAT_COUNT))
         return Bundle().apply { putBoolean(KEY_ACCEPTED, accepted) }
     }
 

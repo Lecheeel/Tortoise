@@ -9,7 +9,6 @@ import io.github.lecheeel.tortoise.ai.model.SolveModel
 import io.github.lecheeel.tortoise.ai.model.ThinkingDepth
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
 import io.github.lecheeel.tortoise.data.settings.StructuredFillMode
-import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
 import io.github.lecheeel.tortoise.feedback.VibrationHelper
 import io.github.lecheeel.tortoise.xposed.XposedConnection
 import io.github.lecheeel.tortoise.xposed.XposedStatus
@@ -72,16 +71,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 if (xposedStatus.value.fill != XposedStatus.Availability.ACTIVE) return@launch
             }
             repository.setStructuredFillMode(mode)
-        }
-    }
-
-    fun setVolumeInputMode(mode: VolumeInputMode) {
-        viewModelScope.launch {
-            if (mode == VolumeInputMode.XPOSED) {
-                refreshXposedStatus()
-                if (xposedStatus.value.volume != XposedStatus.Availability.ACTIVE) return@launch
-            }
-            repository.setVolumeInputMode(mode)
         }
     }
 

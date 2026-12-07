@@ -3,7 +3,6 @@ package io.github.lecheeel.tortoise.permission
 import android.content.Context
 import androidx.core.content.edit
 import io.github.lecheeel.tortoise.data.settings.StructuredFillMode
-import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
 
 internal enum class SetupPermission {
     ROOT, NOTIFICATIONS, ACCESSIBILITY, STORAGE, BATTERY_EXEMPTION, BACKGROUND;
@@ -22,8 +21,8 @@ internal object PermissionSetup {
     private const val PREFERENCES = "permission_setup"
     private const val KEY_COMPLETED = "completed"
 
-    fun requiredPermissions(inputMode: VolumeInputMode, fillMode: StructuredFillMode): List<SetupPermission> =
-        if (inputMode == VolumeInputMode.XPOSED && fillMode == StructuredFillMode.XPOSED) {
+    fun requiredPermissions(fillMode: StructuredFillMode): List<SetupPermission> =
+        if (fillMode == StructuredFillMode.XPOSED) {
             listOf(SetupPermission.NOTIFICATIONS, SetupPermission.BATTERY_EXEMPTION, SetupPermission.BACKGROUND)
         } else {
             SetupPermission.entries

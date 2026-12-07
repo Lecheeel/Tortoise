@@ -31,7 +31,6 @@ import io.github.lecheeel.tortoise.ai.model.ModelConfiguration
 import io.github.lecheeel.tortoise.data.results.AiResult
 import io.github.lecheeel.tortoise.data.settings.StructuredFillMode
 import io.github.lecheeel.tortoise.data.settings.UserPreferences
-import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
 import io.github.lecheeel.tortoise.permission.PermissionState
 import io.github.lecheeel.tortoise.service.MonitorServiceCommands
 import io.github.lecheeel.tortoise.service.VolumeKeyMonitorService
@@ -51,9 +50,8 @@ internal fun HomeScreen(
     answer: AiResult?,
     navigate: (AppPage) -> Unit
 ) {
-    val xposedStructuredMode = preferences.volumeInputMode == VolumeInputMode.XPOSED &&
-        preferences.structuredFillMode == StructuredFillMode.XPOSED
-    val ready = permissions?.isReadyForMonitoring(preferences.volumeInputMode, preferences.structuredFillMode) == true
+    val xposedStructuredMode = preferences.structuredFillMode == StructuredFillMode.XPOSED
+    val ready = permissions?.isReadyForMonitoring(preferences.structuredFillMode) == true
     val role = preferences.solveModel.role
     val ref = models.selections[role]
     val model = ref?.let(models::find)

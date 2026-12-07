@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="permission_setup_title">Set up Tortoise</string>
-    <string name="permission_setup_intro">Enable the access needed for shortcuts and background monitoring.</string>
+    <string name="permission_setup_intro">Activate Xposed and grant access for shortcuts and background monitoring.</string>
+    <string name="permission_setup_framework">Xposed framework</string>
+    <string name="permission_setup_check_framework">Check Xposed again</string>
+    <string name="permission_setup_checking_framework">Checking Xposed…</string>
     <string name="permission_setup_ready">You’re ready to go</string>
     <string name="permission_setup_ready_hint">All required permissions are granted.</string>
     <plurals name="permission_setup_progress">
-        <item quantity="one">%1$d of %2$d permission ready</item>
-        <item quantity="other">%1$d of %2$d permissions ready</item>
+        <item quantity="one">%1$d of %2$d step ready</item>
+        <item quantity="other">%1$d of %2$d steps ready</item>
     </plurals>
     <string name="permission_setup_current">Current step</string>
     <string name="permission_setup_pending">Pending</string>

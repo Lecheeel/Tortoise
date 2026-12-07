@@ -44,10 +44,6 @@ class UserPreferencesRepository(context: Context) {
         putBoolean(KEY_USE_MAX_STAGE, enabled)
     }
 
-    fun setVolumeInputMode(mode: VolumeInputMode) = updatePreferences {
-        putString(KEY_VOLUME_INPUT_MODE, mode.name)
-    }
-
     fun setStructuredFillMode(mode: StructuredFillMode) {
         updatePreferences { putString(KEY_STRUCTURED_FILL_MODE, mode.name) }
         QuestionBridgeStore.get(appContext).notifyAnswerChanged()
@@ -173,7 +169,6 @@ class UserPreferencesRepository(context: Context) {
             prefs.getString(KEY_VISION_MODEL, defaults.visionModel) ?: defaults.visionModel
         ),
         useMaxStage = prefs.getBoolean(KEY_USE_MAX_STAGE, defaults.useMaxStage),
-        volumeInputMode = VolumeInputMode.normalize(prefs.getString(KEY_VOLUME_INPUT_MODE, defaults.volumeInputMode.name)),
         structuredFillMode = StructuredFillMode.normalize(
             prefs.getString(KEY_STRUCTURED_FILL_MODE, defaults.structuredFillMode.name)
         ),
@@ -221,7 +216,6 @@ class UserPreferencesRepository(context: Context) {
         private const val KEY_KNOWLEDGE_BASE = "knowledge_base"
         private const val KEY_VISION_MODEL = "vision_model"
         private const val KEY_USE_MAX_STAGE = "use_max_stage"
-        private const val KEY_VOLUME_INPUT_MODE = "volume_input_mode"
         private const val KEY_STRUCTURED_FILL_MODE = "structured_fill_mode"
         private const val KEY_THINKING_DEPTH = "thinking_depth"
         private const val KEY_SOLVE_MODEL = "solve_model"

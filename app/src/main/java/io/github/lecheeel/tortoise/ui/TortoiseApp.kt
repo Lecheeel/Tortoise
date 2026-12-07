@@ -84,7 +84,7 @@ internal fun TortoiseApp(
                 ) { open(AppRoute(AppPage.MODELS, it)) }
                 AppPage.PERMISSIONS -> PermissionsScreen(
                     state = permissionState,
-                    required = PermissionSetup.requiredPermissions(preferences.volumeInputMode, preferences.structuredFillMode),
+                    required = PermissionSetup.requiredPermissions(preferences.structuredFillMode),
                     onRequest = permissions::request,
                     onRequestXiaomiSetting = permissions::requestXiaomiSetting,
                     onConfigure = setup::configureWithRoot,

@@ -55,22 +55,29 @@ import io.github.lecheeel.tortoise.permission.PermissionSetupState
 import io.github.lecheeel.tortoise.permission.SetupPermission
 import io.github.lecheeel.tortoise.permission.SetupWork
 import io.github.lecheeel.tortoise.permission.XiaomiBackgroundSetting
+import io.github.lecheeel.tortoise.ui.settings.reasonRes
+import io.github.lecheeel.tortoise.xposed.XposedStatus.Availability
 
 @Composable
 internal fun PermissionSetupScreen(
     state: PermissionSetupState,
     required: List<SetupPermission>,
     onConfigure: () -> Unit,
+    onCheckFramework: () -> Unit,
     onRequest: (SetupPermission) -> Boolean,
     onRequestXiaomiSetting: (XiaomiBackgroundSetting) -> Boolean,
     onComplete: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val grantedCount = required.count { it.isGranted(state.permissions) }
-    val pending = required.firstOrNull { !it.isGranted(state.permissions) }
+    val frameworkReady = state.framework == Availability.ACTIVE
+    val grantedCount = required.count { it.isGranted(state.permissions) } + if (frameworkReady) 1 else 0
+    val total = required.size + 1
+    val pending = required.firstOrNull { frameworkReady && !it.isGranted(state.permissions) }
     val automatic = SetupPermission.ROOT in required && !state.attemptedAutomatic
     var settingsUnavailable by rememberSaveable(pending?.name) { mutableStateOf(false) }
     val actionLabel = when {
+        state.framework == null -> R.string.permission_setup_checking_framework
+        !frameworkReady -> R.string.permission_setup_check_framework
         state.work == SetupWork.CHECKING -> R.string.permission_setup_checking
         state.work == SetupWork.AUTOMATIC -> R.string.permission_setup_configuring
         pending == null -> R.string.permission_setup_enter
@@ -89,16 +96,16 @@ internal fun PermissionSetupScreen(
                     .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                SetupHero(ready = pending == null)
+                SetupHero(ready = frameworkReady && pending == null)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = pluralStringResource(R.plurals.permission_setup_progress, required.size, grantedCount, required.size),
+                        text = pluralStringResource(R.plurals.permission_setup_progress, total, grantedCount, total),
                         style = MaterialTheme.typography.labelLarge,
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                     LinearProgressIndicator(
-                        progress = { grantedCount.toFloat() / required.size },
+                        progress = { grantedCount.toFloat() / total },
                         modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
                         trackColor = colors.surfaceContainerHigh,
                         gapSize = 0.dp,
@@ -111,15 +118,22 @@ internal fun PermissionSetupScreen(
                     border = BorderStroke(1.dp, colors.outlineVariant)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
-                        required.forEachIndexed { index, permission ->
-                            if (index > 0) HorizontalDivider(color = colors.outlineVariant)
+                        SetupPermissionRow(
+                            label = R.string.permission_setup_framework,
+                            icon = R.drawable.ic_settings_shortcuts,
+                            granted = frameworkReady,
+                            instruction = if (frameworkReady) null else
+                                state.framework?.reasonRes() ?: R.string.permission_setup_checking_framework
+                        )
+                        required.forEach { permission ->
+                            HorizontalDivider(color = colors.outlineVariant)
                             val instruction = when {
                                 permission != pending -> null
                                 permission == SetupPermission.ROOT && state.rootDenied -> R.string.permission_setup_root_denied
                                 permission != SetupPermission.ROOT && automatic -> R.string.permission_setup_auto_hint
                                 else -> permission.instruction
                             }
-                            SetupPermissionRow(permission, permission.isGranted(state.permissions), instruction)
+                            SetupPermissionRow(permission.label, permission.icon, permission.isGranted(state.permissions), instruction)
                         }
                     }
                 }
@@ -148,12 +162,13 @@ internal fun PermissionSetupScreen(
                     onClick = {
                         settingsUnavailable = false
                         when {
+                            !frameworkReady -> onCheckFramework()
                             pending == null -> onComplete()
                             pending == SetupPermission.ROOT || automatic -> onConfigure()
                             else -> settingsUnavailable = !onRequest(pending)
                         }
                     },
-                    enabled = state.work == null,
+                    enabled = state.work == null && state.framework != null,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)
                 ) {
@@ -195,7 +210,12 @@ private fun SetupHero(ready: Boolean) {
 }
 
 @Composable
-private fun SetupPermissionRow(permission: SetupPermission, granted: Boolean, @StringRes instruction: Int?) {
+private fun SetupPermissionRow(
+    @StringRes label: Int,
+    @DrawableRes icon: Int,
+    granted: Boolean,
+    @StringRes instruction: Int?
+) {
     val colors = MaterialTheme.colorScheme
     val status = stringResource(when {
         granted -> R.string.app_permissions_granted
@@ -214,11 +234,11 @@ private fun SetupPermissionRow(permission: SetupPermission, granted: Boolean, @S
                 .background(if (highlighted) colors.primaryContainer else colors.surfaceContainer),
             contentAlignment = Alignment.Center
         ) {
-            Icon(painterResource(permission.icon), null, Modifier.size(19.dp),
+            Icon(painterResource(icon), null, Modifier.size(19.dp),
                 tint = if (highlighted) colors.onPrimaryContainer else colors.onSurfaceVariant)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(permission.label), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
             if (instruction != null) {
                 Text(stringResource(instruction), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }

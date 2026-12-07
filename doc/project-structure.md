@@ -41,12 +41,12 @@ flowchart LR
 | 包 | 责任 | 主要入口 |
 | --- | --- | --- |
 | `ui/` | Activity、Compose 导航、页面、ViewModel 和设计系统。 | `MainActivity`、`TortoiseApp`、`ui/settings/` |
-| `accessibility/` | 无障碍生命周期、可选音量键监听和焦点输入。 | `VolumeKeyAccessibilityService`、`FocusedInputEditor` |
-| `service/` | 前台服务、快捷动作、截图分发、Root 和 Xposed 按键状态机。 | `VolumeKeyMonitorService`、`MonitorServiceCommands`、`MonitorActions` |
+| `accessibility/` | 无障碍生命周期与焦点文本编辑。 | `VolumeKeyAccessibilityService`、`FocusedInputEditor` |
+| `service/` | 前台服务、快捷动作、截图分发和 Xposed 按键状态机。 | `VolumeKeyMonitorService`、`MonitorServiceCommands`、`MonitorActions` |
 | `ai/` | 解题编排、提示词和截图预处理。 | `AiProcessingCoordinator`、`AnswerPrompts` |
 | `ai/model/` | 服务商 HTTP、目录与响应解析、模型配置和加密凭据。 | `ModelGateway`、`ModelResponseParser`、`ModelSettingsRepository` |
 | `data/questions/` | 宿主题目、模型答案和填充回执的进程间状态。 | `QuestionBridgeStore` |
-| `data/settings/` | 用户偏好、输入模式、填充模式和快捷动作。 | `UserPreferencesRepository` |
+| `data/settings/` | 用户偏好、填充模式和快捷动作。 | `UserPreferencesRepository` |
 | `data/results/` | 最新答案、历史、错误和回执。 | `LatestResultRepository` |
 | `xposed/` | 系统模块与主应用的受限 ContentProvider 接口。 | `XposedBridgeProvider` |
 | `root/` | Root 命令、截图、剪贴板和文本输入。 | `RootCommandExecutor`、`ScreenshotHelper` |
@@ -64,10 +64,7 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    key[实体音量键] --> mode{设置的接管方式}
-    mode --> a11y[AccessibilityService]
-    mode --> root[getevent Root 观察]
-    mode --> xposed[API 102 系统进程 Hook]
+    key[实体音量键] --> xposed[API 102 系统进程 Hook]
     xposed --> bridge[XposedBridgeProvider]
     bridge --> service[VolumeKeyMonitorService]
     service --> action[快捷动作与长按状态机]
@@ -81,7 +78,7 @@ flowchart TD
     receipt --> results[最新结果与历史]
 ```
 
-Root 模式通过 `getevent` 观察原始输入，系统音量面板由无障碍服务消费事件。API 102 模式在 `system_server` 的 `PhoneWindowManager.interceptKeyBeforeQueueing` 处理音量键，成功派发给主应用时才屏蔽系统音量处理。锁屏期间按键交还给系统。若主应用服务或 IPC 不可用，Hook 会让原始按键继续传递。
+API 102 模块在 `system_server` 的 `PhoneWindowManager.interceptKeyBeforeQueueing` 处理音量键，成功派发给主应用时才屏蔽系统音量处理。锁屏时或主应用服务、IPC 不可用时，原始按键继续传递。
 
 自有 fixture 直接提供结构化题目，不需要截图。Xposed 适配器提交题目 JSON，按键快捷动作启动主模型或快速模型的文本请求。答案返回宿主后，适配器读取控件当前值并提交 `FillReceipt`。回执按写入数、回读数和失败原因保存。截图流程继续服务于未接入结构化页面的场景。
 

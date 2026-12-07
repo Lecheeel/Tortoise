@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="permission_setup_title">设置 Tortoise</string>
-    <string name="permission_setup_intro">完成授权，即可使用音量键快捷操作和后台监听。</string>
+    <string name="permission_setup_intro">激活 Xposed 并完成授权，即可使用音量键快捷操作。</string>
+    <string name="permission_setup_framework">Xposed 框架</string>
+    <string name="permission_setup_check_framework">重新检查 Xposed</string>
+    <string name="permission_setup_checking_framework">正在检查 Xposed…</string>
     <string name="permission_setup_ready">权限已就绪</string>
     <string name="permission_setup_ready_hint">所需权限已全部授予。</string>
     <plurals name="permission_setup_progress">

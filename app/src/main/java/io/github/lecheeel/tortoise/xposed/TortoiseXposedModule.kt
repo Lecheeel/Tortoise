@@ -48,7 +48,7 @@ class TortoiseXposedModule : XposedModule() {
                     if (event == null || !event.isVolumeKey() || isLocked(context)) {
                         chain.proceed()
                     } else {
-                        if (dispatchVolumeEvent(context, event, chain.args[1] as Int)) 0 else chain.proceed()
+                        if (dispatchVolumeEvent(context, event)) 0 else chain.proceed()
                     }
                 }
         }.onFailure { log(Log.ERROR, TAG, "Could not install PhoneWindowManager hook", it) }.isSuccess
@@ -65,7 +65,7 @@ class TortoiseXposedModule : XposedModule() {
         FixtureQuestionHook(this, param.classLoader).install()
     }
 
-    private fun dispatchVolumeEvent(context: Context, event: KeyEvent, policyFlags: Int): Boolean = runCatching {
+    private fun dispatchVolumeEvent(context: Context, event: KeyEvent): Boolean = runCatching {
         val response = context.contentResolver.call(
             BRIDGE_URI,
             METHOD_DISPATCH_VOLUME_KEY,
@@ -75,7 +75,6 @@ class TortoiseXposedModule : XposedModule() {
                 putInt(KEY_KEY_ACTION, event.action)
                 putInt(KEY_REPEAT_COUNT, event.repeatCount)
                 putInt(KEY_VERSION_CODE, BuildConfig.VERSION_CODE)
-                putBoolean("injected", policyFlags and FLAG_INJECTED != 0)
             }
         )
         response?.getBoolean(KEY_ACCEPTED, false) == true
@@ -128,6 +127,5 @@ class TortoiseXposedModule : XposedModule() {
         private const val KEY_KEY_ACTION = "key_action"
         private const val KEY_REPEAT_COUNT = "repeat_count"
         private const val KEY_VERSION_CODE = "version_code"
-        private const val FLAG_INJECTED = 0x01000000
     }
 }

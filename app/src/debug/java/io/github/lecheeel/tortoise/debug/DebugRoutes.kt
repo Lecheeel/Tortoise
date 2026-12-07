@@ -17,7 +17,6 @@ import io.github.lecheeel.tortoise.data.results.LatestResultRepository
 import io.github.lecheeel.tortoise.data.questions.QuestionBridgeStore
 import io.github.lecheeel.tortoise.data.results.AiResult
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
-import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
 import io.github.lecheeel.tortoise.data.settings.StructuredFillMode
 import io.github.lecheeel.tortoise.feedback.VibrationHelper
 import io.github.lecheeel.tortoise.service.MonitorServiceCommands
@@ -63,7 +62,6 @@ internal class DebugRoutes(private val context: Context) {
             "GET" to "/v1/diagnostics/volume" -> ok(volumeDiagnostics())
             "GET" to "/v1/diagnostics/xposed" -> ok(xposedDiagnostics())
             "POST" to "/v1/diagnostics/volume/trigger" -> triggerVolume(request.body)
-            "PUT" to "/v1/preferences/volume-input-mode" -> setVolumeInputMode(request.body)
             "PUT" to "/v1/preferences/structured-fill-mode" -> setStructuredFillMode(request.body)
             "GET" to "/v1/fixture/status" -> ok(fixtureStatus())
             "POST" to "/v1/fixture/question" -> registerFixtureQuestion(request.body)
@@ -110,21 +108,13 @@ internal class DebugRoutes(private val context: Context) {
     }
 
     private fun volumeDiagnostics() = buildJsonObject {
-        val key = VolumeKeyAccessibilityService.debugKeyEventSnapshot()
         val xposed = VolumeKeyMonitorService.debugXposedInputSnapshot()
-        put("serviceConnected", key.serviceConnected)
-        put("receivedKeyEvents", key.received)
-        put("receivedVolumeEvents", key.volume)
-        put("lastKeyEventAt", key.lastEventAt)
-        put("lastVolumeKeyCode", key.lastVolumeKeyCode ?: 0)
+        put("accessibilityConnected", VolumeKeyAccessibilityService.isConnected)
         put("xposedReceivedKeyEvents", xposed.receivedEvents)
         put("xposedLastKeyCode", xposed.lastKeyCode)
         put("pausedByUser", MonitorServiceCommands.isPaused(context))
         putJsonObject("shortcuts") {
             val prefs = preferences.preferences.value
-            put("inputMode", prefs.volumeInputMode.name)
-            put("rootListenerRunning", io.github.lecheeel.tortoise.service.RootVolumeKeyMonitor.running)
-            put("rootLastAction", io.github.lecheeel.tortoise.service.RootVolumeKeyMonitor.lastAction)
             put("volumeDownClick", prefs.volumeDownClickAction)
             put("volumeDownLongPress", prefs.volumeDownLongPressAction)
             put("volumeUpClick", prefs.volumeUpClickAction)
@@ -139,7 +129,7 @@ internal class DebugRoutes(private val context: Context) {
     private fun xposedDiagnostics() = buildJsonObject {
         val state = context.getSharedPreferences("xposed_hook_status", Context.MODE_PRIVATE)
         val activation = XposedConnection.read(context)
-        put("inputMode", preferences.preferences.value.volumeInputMode.name)
+        put("inputMode", "XPOSED")
         put("systemHookState", SystemHookReport.read(context) ?: "unknown")
         put("hostHookState", state.getString("host_hook_state", "unknown") ?: "unknown")
         put("volumeAvailability", activation.volume.name)
@@ -252,19 +242,6 @@ internal class DebugRoutes(private val context: Context) {
         return ok(buildJsonObject { put("accepted", true); put("action", action) })
     }
 
-    private fun setVolumeInputMode(body: String): DebugResponse {
-        val name = runCatching { Json.decodeFromString<InputModeUpdate>(body).mode }
-            .getOrElse { return DebugResponse.error(400, "invalid_input_mode") }
-        val mode = VolumeInputMode.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
-            ?: return DebugResponse.error(422, "unsupported_input_mode")
-        if (mode == VolumeInputMode.XPOSED) {
-            val status = XposedConnection.read(context).volume
-            if (status != Availability.ACTIVE) return DebugResponse.error(409, status.name.lowercase())
-        }
-        preferences.setVolumeInputMode(mode)
-        return ok(buildJsonObject { put("inputMode", mode.name) })
-    }
-
     private fun setStructuredFillMode(body: String): DebugResponse {
         val name = runCatching { Json.decodeFromString<FillModeUpdate>(body).mode }
             .getOrElse { return DebugResponse.error(400, "invalid_fill_mode") }
@@ -343,9 +320,6 @@ internal class DebugRoutes(private val context: Context) {
 
     @Serializable
     private data class VolumeTrigger(val action: String)
-
-    @Serializable
-    private data class InputModeUpdate(val mode: String)
 
     @Serializable
     private data class FillModeUpdate(val mode: String)

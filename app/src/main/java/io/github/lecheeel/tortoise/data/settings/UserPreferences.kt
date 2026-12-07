@@ -20,7 +20,6 @@ data class UserPreferences(
     val knowledgeBase: String? = null,
     val visionModel: String = QwenModels.DEFAULT_VISION_MODEL,
     val useMaxStage: Boolean = false,
-    val volumeInputMode: VolumeInputMode = VolumeInputMode.ROOT,
     val structuredFillMode: StructuredFillMode = StructuredFillMode.OFF,
     val vibrationEnabled: Boolean = true,
     val vibrateOnCaptureStart: Boolean = true,

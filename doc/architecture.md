@@ -4,11 +4,11 @@ Gradle 模块、包职责和源集见[项目结构](project-structure.md)。本�
 
 ## 01 · 输入与快捷动作
 
-用户可以在设置中选择无障碍、Root、自动或 Xposed。兼容 libXposed API 102 的框架在系统作用域启用 Tortoise 后，模块在 `system_server` Hook `PhoneWindowManager.interceptKeyBeforeQueueing`。Xposed 输入模式需要框架服务连接、系统作用域及当前版本在本次启动中的 Hook 回报。
+音量键由 Xposed 模块接管。支持 libXposed API 102 的框架在系统作用域启用 Tortoise 后，模块在 `system_server` Hook `PhoneWindowManager.interceptKeyBeforeQueueing`。应用入口核验框架服务连接、系统作用域和当前版本在本次开机中成功安装 Hook 的回报。
 
 系统模块通过 `XposedBridgeProvider` 转发键值和按下/释放状态。Provider 仅接受系统 UID 转发的按键。服务暂停、设备锁屏、该键没有绑定快捷动作或转发失败时，保留系统音量行为。
 
-Root 监听器通过 `getevent` 读取 Linux 输入，系统 Hook 生效时会在 Android 音量策略之前消费这些按键。没有系统 Hook 时可由已连接的无障碍服务消费。没有过滤通道时 Root 只能监听。无障碍模式由无障碍服务处理点击和长按并消费对应音量键。
+设置可配置两个音量键的点击、长按动作和长按阈值。截图链路继续调用 Root，无障碍服务继续提供焦点文本编辑。
 
 ## 02 · 截图和结构化题目
 

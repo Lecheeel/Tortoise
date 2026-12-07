@@ -20,6 +20,8 @@ import io.github.lecheeel.tortoise.ui.models.ModelSettingsViewModel
 import io.github.lecheeel.tortoise.ui.settings.SettingsViewModel
 import io.github.lecheeel.tortoise.ui.startup.PermissionSetupScreen
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -47,6 +49,7 @@ class MainActivity : ComponentActivity() {
                         state = state,
                         required = required,
                         onConfigure = { setup.configureWithRoot(required) },
+                        onCheckFramework = setup::checkFramework,
                         onRequest = permissionManager::request,
                         onRequestXiaomiSetting = permissionManager::requestXiaomiSetting,
                         onComplete = { setup.complete(required) }
@@ -56,6 +59,13 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                launch {
+                    while (isActive) {
+                        setup.refreshFramework()
+                        setup.checkRootForCompletedSetup(requiredPermissions(settings.preferences.value))
+                        delay(2_000)
+                    }
+                }
                 combine(setup.state, settings.preferences) { state, preferences ->
                     state.canEnter(requiredPermissions(preferences))
                 }.collect { ready ->
@@ -72,9 +82,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        setup.onResume(requiredPermissions(settings.preferences.value))
+        setup.refresh()
     }
 
     private fun requiredPermissions(preferences: UserPreferences) =
-        PermissionSetup.requiredPermissions(preferences.volumeInputMode, preferences.structuredFillMode)
+        PermissionSetup.requiredPermissions(preferences.structuredFillMode)
 }
