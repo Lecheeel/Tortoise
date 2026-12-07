@@ -82,7 +82,5 @@
 
 </div>
 
-Tortoise 是一款 Android 截图解题应用。配置模型后，默认按一下音量下键即可截图并生成答案。应用支持查看解答历史、复制或回填答案，以及用震动回放选择题答案。
+Tortoise 是一款 Android 解题应用，已适配学习通，可读取结构题目并回填。配置模型后，默认按一下音量下键即可截图并生成答案。应用支持查看解答历史、复制或回填答案，以及用震动回放选择题答案。
 
-## 致谢
-[Truth Tortoise](https://rickandmorty.fandom.com/wiki/Truth_Tortoise)
