@@ -76,7 +76,7 @@ jobs:
           PY
           "$APK_SIGNER" verify --verbose "$MAIN_APK"
 
-      - name: Publish GitHub Release
+      - name: Create GitHub Release draft
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ github.ref_name }}
@@ -87,4 +87,6 @@ jobs:
           gh release create "$RELEASE_VERSION" \
             "$MAIN_ASSET" \
             --title "Tortoise $VERSION" \
+            --verify-tag \
+            --draft \
             --generate-notes

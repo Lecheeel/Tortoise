@@ -44,7 +44,7 @@ class UserPreferencesRepositoryTest {
             assertEquals(300L, initial.volumeLongPressThresholdMs)
             assertEquals("previous notes", initial.knowledgeBase)
             assertEquals(SolveModel.PRIMARY, initial.solveModel)
-            assertEquals(true, initial.secondaryModelEnabled)
+            assertEquals(false, initial.secondaryModelEnabled)
 
             instrumentation.runOnMainSync {
                 writer.setVisionModel("qwen3.5-plus")
@@ -52,7 +52,7 @@ class UserPreferencesRepositoryTest {
                 writer.setVolumeInputMode(VolumeInputMode.AUTO)
                 writer.setKnowledgeBase("  ")
                 writer.setSolveModel(SolveModel.QUICK)
-                writer.setSecondaryModelEnabled(false)
+                writer.setSecondaryModelEnabled(true)
             }
 
             assertEquals(writer.preferences.value, reader.preferences.value)
@@ -63,7 +63,7 @@ class UserPreferencesRepositoryTest {
             assertNull(stored.getString("knowledge_base", null))
             assertNull(reader.preferences.value.knowledgeBase)
             assertEquals(SolveModel.QUICK, reader.preferences.value.solveModel)
-            assertEquals(false, reader.preferences.value.secondaryModelEnabled)
+            assertEquals(true, reader.preferences.value.secondaryModelEnabled)
             val restored = UserPreferencesRepository(isolatedContext)
             try {
                 assertEquals(reader.preferences.value, restored.preferences.value)

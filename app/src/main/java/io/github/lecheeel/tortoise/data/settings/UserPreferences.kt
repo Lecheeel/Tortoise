@@ -42,7 +42,7 @@ data class UserPreferences(
     val volumeLongPressThresholdMs: Long = 650L,
     val thinkingDepth: ThinkingDepth = ThinkingDepth.AUTO,
     val solveModel: SolveModel = SolveModel.PRIMARY,
-    val secondaryModelEnabled: Boolean = true
+    val secondaryModelEnabled: Boolean = false
 ) {
     internal fun hasVolumeShortcut(keyCode: Int): Boolean = when (keyCode) {
         KeyEvent.KEYCODE_VOLUME_DOWN -> volumeDownClickAction != VolumeShortcutAction.NONE ||
