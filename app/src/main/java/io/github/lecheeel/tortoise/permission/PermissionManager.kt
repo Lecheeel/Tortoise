@@ -1,237 +1,118 @@
 package io.github.lecheeel.tortoise.permission
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.getSystemService
-import io.github.lecheeel.tortoise.accessibility.VolumeKeyAccessibilityService
-import io.github.lecheeel.tortoise.root.RootPermissionHelper
+import androidx.core.content.edit
 
-/**
- * Centralized permission manager for handling all runtime permissions,
- * accessibility service status, battery optimizations, and storage access.
- *
- * This class provides a unified interface for requesting and checking various
- * permissions required by the application to function properly.
- *
- * @property activity The ComponentActivity instance for permission requests
- */
-class PermissionManager(private val activity: ComponentActivity) {
-
-    private var stateCallback: ((PermissionState) -> Unit)? = null
-
-    /** Helper for root permission operations */
-    private val rootHelper = RootPermissionHelper(activity)
-    private val rootGrantManager = RootPermissionGrantManager(activity)
-
-    /** Handler for posting results to main thread */
-    private val mainHandler = Handler(Looper.getMainLooper())
-
-    /** Cached root access status */
-    @Volatile
-    private var cachedRootAccess: Boolean? = null
-
-    private val requiredRuntimePermissions: Array<String>
-        get() = PermissionChecker.getRequiredRuntimePermissions()
-
-    /**
-     * Activity result launcher for requesting multiple permissions at once.
-     */
-    private val permissionLauncher = activity.registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { grantResults ->
-        Log.d(TAG, "Permission request completed: $grantResults")
-        val allGranted = checkRuntimePermissions()
-        emitCurrentState(allGranted)
+/** Opens the system UI for grants that still require a user action. */
+internal class PermissionManager(
+    private val activity: ComponentActivity,
+    onReturn: () -> Unit
+) {
+    private val requestHistory = activity.getPreferences(Context.MODE_PRIVATE)
+    private val notificationLauncher = activity.registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        requestHistory.edit { putBoolean(KEY_NOTIFICATIONS_REQUESTED, true) }
+        onReturn()
     }
+    private val settingsLauncher = activity.registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { onReturn() }
 
-    /**
-     * Ensures all critical runtime permissions are granted.
-     * If not granted, launches the permission request flow.
-     *
-     * @param onStateChanged Callback invoked with current permission state
-     */
-    fun ensureCriticalPermissions(onStateChanged: (PermissionState) -> Unit) {
-        stateCallback = onStateChanged
+    private val packageUri = Uri.fromParts("package", activity.packageName, null)
 
-        // First check root access asynchronously
-        checkRootAccessAsync {
-            // Then check runtime permissions
-            if (checkRuntimePermissions()) {
-                Log.d(TAG, "All runtime permissions already granted")
-                emitCurrentState(runtimeGranted = true)
-            } else {
-                Log.d(TAG, "Requesting runtime permissions: ${requiredRuntimePermissions.contentToString()}")
-                if (requiredRuntimePermissions.isNotEmpty()) {
-                    permissionLauncher.launch(requiredRuntimePermissions)
-                } else {
-                    emitCurrentState(runtimeGranted = true)
-                }
-            }
-        }
-    }
-
-    /**
-     * Refreshes and emits the current permission state without requesting permissions.
-     *
-     * @param onStateChanged Callback invoked with current permission state (optional, uses cached callback if null)
-     */
-    fun refreshState(onStateChanged: ((PermissionState) -> Unit)? = null) {
-        val callback = onStateChanged ?: stateCallback
-        if (callback == null) {
-            Log.w(TAG, "refreshState called but no callback available")
-            return
-        }
-        stateCallback = callback
-        emitCurrentState(checkRuntimePermissions())
-    }
-
-    /**
-     * Opens the system accessibility settings screen for the user to enable
-     * the accessibility service manually.
-     */
-    fun openAccessibilitySettings() {
-        Log.d(TAG, "Opening accessibility settings")
-        runCatching {
-            activity.startActivity(
-                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            )
-        }.onFailure { error ->
-            Log.e(TAG, "Failed to open accessibility settings", error)
-        }
-    }
-
-    /**
-     * Requests battery optimization exemption to keep the service alive.
-     * Only requests if not already exempted.
-     */
-    fun requestBatteryOptimizationExemption() {
-        val powerManager = activity.getSystemService<PowerManager>()
-        if (powerManager == null) {
-            Log.e(TAG, "PowerManager is null, cannot request battery optimization exemption")
-            return
-        }
-
-        if (powerManager.isIgnoringBatteryOptimizations(activity.packageName)) {
-            Log.d(TAG, "Already ignoring battery optimizations")
-            return
-        }
-
-        Log.d(TAG, "Requesting battery optimization exemption")
-        runCatching {
-            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                data = Uri.parse("package:${activity.packageName}")
-            }
-            activity.startActivity(intent)
-        }.onFailure { error ->
-            Log.e(TAG, "Failed to request battery optimization exemption", error)
-        }
-    }
-
-    /**
-     * Requests MANAGE_EXTERNAL_STORAGE permission for Android 11+.
-     * This is required to write screenshots to shared storage directories.
-     */
-    fun requestAllFilesAccess() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            Log.d(TAG, "MANAGE_EXTERNAL_STORAGE not required for API < 30")
-            return
-        }
-
-        if (PermissionChecker.isManageExternalStorageGranted()) {
-            Log.d(TAG, "Already has MANAGE_EXTERNAL_STORAGE permission")
-            return
-        }
-
-        Log.d(TAG, "Requesting MANAGE_EXTERNAL_STORAGE permission")
-        runCatching {
-            val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                data = Uri.parse("package:${activity.packageName}")
-            }
-            activity.startActivity(intent)
-        }.onFailure { error ->
-            Log.e(TAG, "Failed to request all files access", error)
-        }
-    }
-
-    private fun emitCurrentState(runtimeGranted: Boolean) {
-        val state = PermissionState(
-            runtimePermissionsGranted = runtimeGranted,
-            accessibilityEnabled = PermissionChecker.isAccessibilityServiceEnabled(activity),
-            ignoringBatteryOptimizations = PermissionChecker.isBatteryOptimizationIgnored(activity),
-            manageExternalStorageGranted = PermissionChecker.isManageExternalStorageGranted(),
-            hasRootAccess = cachedRootAccess ?: false,
-            accessibilityConnected = VolumeKeyAccessibilityService.isConnected
+    fun request(permission: SetupPermission): Boolean = when (permission) {
+        SetupPermission.ROOT -> false
+        SetupPermission.NOTIFICATIONS -> requestNotifications()
+        SetupPermission.ACCESSIBILITY -> openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        SetupPermission.STORAGE -> openSettings(
+            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, packageUri),
+            Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
         )
-
-        Log.d(TAG, "Current permission state: $state")
-        stateCallback?.invoke(state)
+        SetupPermission.BATTERY_EXEMPTION -> requestBatteryExemption()
+        SetupPermission.BACKGROUND -> openSettings(appDetails())
     }
 
-    private fun checkRuntimePermissions(): Boolean =
-        PermissionChecker.areRuntimePermissionsGranted(activity)
+    fun requestXiaomiSetting(setting: XiaomiBackgroundSetting): Boolean =
+        isXiaomiDevice && openSettings(setting.intent(activity), appDetails())
 
-    /**
-     * Checks root access asynchronously on background thread.
-     * Updates the cached root access status and invokes callback on main thread.
-     *
-     * @param onComplete Callback invoked on main thread after check completes
-     */
-    private fun checkRootAccessAsync(onComplete: (() -> Unit)? = null) {
-        Thread {
+    private fun requestBatteryExemption(): Boolean {
+        val optimizationList = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        return if (PermissionChecker.isBatteryOptimizationIgnored(activity)) {
+            openSettings(optimizationList, appDetails())
+        } else {
+            openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri), optimizationList, appDetails())
+        }
+    }
+
+    private fun requestNotifications(): Boolean {
+        if (PermissionChecker.areNotificationsGranted(activity)) return true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !PermissionChecker.hasNotificationRuntimeGrant(activity)
+        ) {
+            val permission = Manifest.permission.POST_NOTIFICATIONS
+            if (!requestHistory.getBoolean(KEY_NOTIFICATIONS_REQUESTED, false) ||
+                activity.shouldShowRequestPermissionRationale(permission)
+            ) {
+                notificationLauncher.launch(permission)
+                return true
+            }
+        }
+        return openSettings(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName),
+            appDetails()
+        )
+    }
+
+    private fun appDetails() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+
+    private fun openSettings(vararg intents: Intent): Boolean {
+        for (intent in intents) {
             try {
-                val hasRoot = rootHelper.checkRootAccess()
-                cachedRootAccess = hasRoot
-                Log.d(TAG, "Root access check completed: $hasRoot")
-                mainHandler.post { onComplete?.invoke() }
-            } catch (e: SecurityException) {
-                Log.e(TAG, "Root access denied by security policy", e)
-                cachedRootAccess = false
-                mainHandler.post { onComplete?.invoke() }
-            } catch (e: java.io.IOException) {
-                Log.e(TAG, "Root access check I/O error", e)
-                cachedRootAccess = false
-                mainHandler.post { onComplete?.invoke() }
-            }
-        }.start()
-    }
-
-    /**
-     * Automatically grants all missing permissions using root privileges.
-     * This method runs asynchronously on a background thread.
-     *
-     * @param onComplete Callback invoked on main thread with success status
-     */
-    fun autoGrantAllPermissionsWithRoot(onComplete: (Boolean) -> Unit) {
-        Log.i(TAG, "Starting auto-grant all permissions via root")
-
-        Thread {
-            val allGranted = try {
-                rootGrantManager.grantMissingPermissions()
+                settingsLauncher.launch(intent)
+                return true
+            } catch (error: ActivityNotFoundException) {
+                Log.w(TAG, "Settings page unavailable: ${intent.action}", error)
             } catch (error: SecurityException) {
-                Log.e(TAG, "Auto-grant denied by security policy", error)
-                false
-            } catch (error: java.io.IOException) {
-                Log.e(TAG, "Auto-grant I/O error", error)
-                false
+                Log.w(TAG, "Settings page blocked: ${intent.action}", error)
             }
-            mainHandler.post {
-                refreshState()
-                onComplete(allGranted)
-            }
-        }.start()
+        }
+        return false
     }
 
-    companion object {
-        private const val TAG = "PermissionManager"
+    private companion object {
+        const val TAG = "PermissionManager"
+        const val KEY_NOTIFICATIONS_REQUESTED = "notifications_requested"
+    }
+}
+
+internal val isXiaomiDevice: Boolean
+    get() = listOf(Build.MANUFACTURER, Build.BRAND).any { brand ->
+        brand.equals("xiaomi", ignoreCase = true) || brand.equals("redmi", ignoreCase = true) ||
+            brand.equals("poco", ignoreCase = true)
+    }
+
+internal enum class XiaomiBackgroundSetting {
+    BATTERY, AUTOSTART;
+
+    fun intent(context: Context): Intent = when (this) {
+        BATTERY -> Intent().setComponent(ComponentName(
+            "com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"
+        )).putExtra("package_name", context.packageName)
+            .putExtra("package_label", context.applicationInfo.loadLabel(context.packageManager).toString())
+        AUTOSTART -> Intent().setComponent(ComponentName(
+            "com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"
+        ))
     }
 }

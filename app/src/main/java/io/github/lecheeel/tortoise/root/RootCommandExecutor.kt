@@ -1,9 +1,10 @@
 package io.github.lecheeel.tortoise.root
 
 import android.util.Log
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.concurrent.thread
 
 /**
  * Shared utility for executing shell commands via root (su).
@@ -46,29 +47,29 @@ object RootCommandExecutor {
         timeoutSeconds: Long = DEFAULT_TIMEOUT_SECONDS
     ): Result {
         return try {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds)
             val process = ProcessBuilder("su", "-c", command)
                 .redirectErrorStream(true)
                 .start()
-
-            process.outputStream.close()
-
-            val output = BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
-                reader.readText().trim()
+            val output = FutureTask { process.inputStream.bufferedReader().use { it.readText().trim() } }
+            try {
+                process.outputStream.close()
+                thread(isDaemon = true, name = "tortoise-root-output") { output.run() }
+                if (!process.waitFor(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)) throw TimeoutException()
+                Result(
+                    exitCode = process.exitValue(),
+                    output = output.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS),
+                    timedOut = false
+                )
+            } finally {
+                if (process.isAlive) process.destroyForcibly()
+                output.cancel(true)
             }
-
-            val completed = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
-
-            if (!completed) {
-                Log.w(TAG, "Command timed out after ${timeoutSeconds}s: $command")
-                process.destroy()
-                return Result(exitCode = -1, output = output, timedOut = true)
-            }
-
-            val exitCode = process.exitValue()
-            Result(exitCode = exitCode, output = output, timedOut = false)
-
+        } catch (_: TimeoutException) {
+            Log.w(TAG, "Root command timed out after ${timeoutSeconds}s")
+            Result(exitCode = -1, output = "", timedOut = true)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to execute root command: $command", e)
+            Log.e(TAG, "Failed to execute root command", e)
             Result(exitCode = -1, output = e.message ?: "", timedOut = false, exception = e)
         }
     }
@@ -86,12 +87,11 @@ object RootCommandExecutor {
     ): Boolean = execute(command, timeoutSeconds).isSuccess
 
     /**
-     * Quick root-access probe: runs `echo test` via su and verifies
-     * that the output is "test" with exit code 0.
+     * Verifies that su runs as UID 0, allowing time for a root manager's consent prompt.
      */
     fun checkRootAccess(): Boolean {
-        val result = execute("echo test", timeoutSeconds = 5)
-        val hasRoot = result.isSuccess && result.output == "test"
+        val result = execute("id -u", timeoutSeconds = 30)
+        val hasRoot = result.isSuccess && result.output == "0"
         Log.d(TAG, "Root access check: $hasRoot")
         return hasRoot
     }

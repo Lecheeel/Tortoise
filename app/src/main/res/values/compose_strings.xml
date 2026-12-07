@@ -78,9 +78,10 @@
     <string name="app_settings_model_desc">Providers, API keys and model roles</string>
     <string name="app_settings_permissions_desc">Root, accessibility and storage</string>
     <string name="app_permissions_root">Root access</string>
-    <string name="app_permissions_runtime">System permissions</string>
+    <string name="app_permissions_runtime">Notifications</string>
     <string name="app_permissions_accessibility">Accessibility</string>
-    <string name="app_permissions_battery">Background activity</string>
+    <string name="app_permissions_battery">Battery optimization exemption</string>
+    <string name="app_permissions_background">Unrestricted background use</string>
     <string name="app_permissions_storage">File access</string>
     <string name="app_permissions_granted">Granted</string>
     <string name="app_permissions_required">Required</string>

@@ -1,6 +1,7 @@
 package io.github.lecheeel.tortoise.permission
 
 import android.Manifest
+import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -8,6 +9,8 @@ import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.annotation.RequiresApi
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import io.github.lecheeel.tortoise.accessibility.VolumeKeyAccessibilityService
@@ -20,33 +23,24 @@ import io.github.lecheeel.tortoise.accessibility.VolumeKeyAccessibilityService
  */
 object PermissionChecker {
 
-    /**
-     * Returns the runtime permissions required for the current Android version.
-     */
-    fun getRequiredRuntimePermissions(): Array<String> = buildList {
-        when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
-                add(Manifest.permission.POST_NOTIFICATIONS)
-                add(Manifest.permission.READ_MEDIA_IMAGES)
-            }
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
-                add(Manifest.permission.READ_EXTERNAL_STORAGE)
-            }
-            else -> {
-                add(Manifest.permission.READ_EXTERNAL_STORAGE)
-                add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            }
-        }
-    }.toTypedArray()
+    fun areNotificationsGranted(context: Context): Boolean =
+        (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || hasNotificationRuntimeGrant(context)) &&
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-    /**
-     * Checks whether all required runtime permissions are granted.
-     */
-    fun areRuntimePermissionsGranted(context: Context): Boolean {
-        return getRequiredRuntimePermissions().all { permission ->
-            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-        }
-    }
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    internal fun hasNotificationRuntimeGrant(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    internal fun readState(context: Context, hasRoot: Boolean) = PermissionState(
+        notificationsGranted = areNotificationsGranted(context),
+        accessibilityEnabled = isAccessibilityServiceEnabled(context),
+        ignoringBatteryOptimizations = isBatteryOptimizationIgnored(context),
+        backgroundRestricted = isBackgroundRestricted(context),
+        manageExternalStorageGranted = isManageExternalStorageGranted(),
+        hasRootAccess = hasRoot,
+        accessibilityConnected = VolumeKeyAccessibilityService.isConnected
+    )
 
     /**
      * Checks if the VolumeKeyAccessibilityService is enabled in system settings.
@@ -83,14 +77,8 @@ object PermissionChecker {
         return powerManager?.isIgnoringBatteryOptimizations(context.packageName) ?: false
     }
 
-    /**
-     * Checks if MANAGE_EXTERNAL_STORAGE permission is granted (Android 11+).
-     */
-    fun isManageExternalStorageGranted(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Environment.isExternalStorageManager()
-        } else {
-            true
-        }
-    }
+    fun isManageExternalStorageGranted(): Boolean = Environment.isExternalStorageManager()
+
+    fun isBackgroundRestricted(context: Context): Boolean =
+        context.getSystemService<ActivityManager>()?.isBackgroundRestricted ?: true
 }

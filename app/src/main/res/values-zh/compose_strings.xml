@@ -76,9 +76,10 @@
     <string name="app_settings_model_desc">服务商、API 密钥与模型分工</string>
     <string name="app_settings_permissions_desc">Root、无障碍与存储权限</string>
     <string name="app_permissions_root">Root 权限</string>
-    <string name="app_permissions_runtime">系统权限</string>
+    <string name="app_permissions_runtime">通知权限</string>
     <string name="app_permissions_accessibility">无障碍服务</string>
-    <string name="app_permissions_battery">后台运行</string>
+    <string name="app_permissions_battery">电池优化豁免</string>
+    <string name="app_permissions_background">后台运行不受限</string>
     <string name="app_permissions_storage">文件访问</string>
     <string name="app_permissions_granted">已授权</string>
     <string name="app_permissions_required">待授权</string>

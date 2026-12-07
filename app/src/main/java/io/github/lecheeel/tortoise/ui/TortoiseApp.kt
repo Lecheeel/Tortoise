@@ -27,7 +27,8 @@ import io.github.lecheeel.tortoise.R
 import io.github.lecheeel.tortoise.ai.model.ModelRole
 import io.github.lecheeel.tortoise.ai.model.SolveModel
 import io.github.lecheeel.tortoise.permission.PermissionManager
-import io.github.lecheeel.tortoise.permission.PermissionState
+import io.github.lecheeel.tortoise.permission.PermissionSetup
+import io.github.lecheeel.tortoise.permission.PermissionSetupViewModel
 import io.github.lecheeel.tortoise.ui.design.AppIcon
 import io.github.lecheeel.tortoise.ui.main.HomeScreen
 import io.github.lecheeel.tortoise.ui.main.PermissionsScreen
@@ -46,9 +47,9 @@ internal fun TortoiseApp(
     settings: SettingsViewModel,
     models: ModelSettingsViewModel,
     permissions: PermissionManager,
-    updatePermissions: (PermissionState) -> Unit
+    setup: PermissionSetupViewModel
 ) {
-    val status by shared.permissionState.collectAsStateWithLifecycle()
+    val permissionState by setup.state.collectAsStateWithLifecycle()
     val preferences by settings.preferences.collectAsStateWithLifecycle()
     val currentModels by models.configuration.collectAsStateWithLifecycle()
     val answer by shared.latestResult.collectAsStateWithLifecycle()
@@ -74,7 +75,7 @@ internal fun TortoiseApp(
         val notify: (Int) -> Unit = { message -> scope.launch { snackbars.showSnackbar(resources.getString(message)) } }
         AppScaffold(route, go, back, snackbars) {
             when (val page = route.page) {
-                AppPage.HOME -> HomeScreen(status, preferences, currentModels, answer, go)
+                AppPage.HOME -> HomeScreen(permissionState.permissions, preferences, currentModels, answer, go)
                 AppPage.RESULTS -> ResultsScreen(shared, notify, problem.takeUnless { resolvedModelError })
                 AppPage.SETTINGS -> SettingsScreen(go)
                 AppPage.MODELS -> ModelsScreen(
@@ -82,8 +83,13 @@ internal fun TortoiseApp(
                     settings::setSolveModel, settings::setSecondaryModelEnabled
                 ) { open(AppRoute(AppPage.MODELS, it)) }
                 AppPage.PERMISSIONS -> PermissionsScreen(
-                    status, preferences.volumeInputMode, preferences.structuredFillMode,
-                    permissions, updatePermissions, notify
+                    state = permissionState,
+                    required = PermissionSetup.requiredPermissions(preferences.volumeInputMode, preferences.structuredFillMode),
+                    onRequest = permissions::request,
+                    onRequestXiaomiSetting = permissions::requestXiaomiSetting,
+                    onConfigure = setup::configureWithRoot,
+                    onRefresh = setup::refresh,
+                    notify = notify
                 )
                 else -> SettingsDetailScreen(page, settings, preferences)
             }

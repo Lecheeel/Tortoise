@@ -1,47 +1,63 @@
 package io.github.lecheeel.tortoise.ui
 
-import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.lecheeel.tortoise.data.settings.UserPreferences
 import io.github.lecheeel.tortoise.permission.PermissionManager
-import io.github.lecheeel.tortoise.permission.PermissionState
+import io.github.lecheeel.tortoise.permission.PermissionSetup
+import io.github.lecheeel.tortoise.permission.PermissionSetupViewModel
 import io.github.lecheeel.tortoise.service.MonitorServiceCommands
 import io.github.lecheeel.tortoise.ui.design.TortoiseTheme
 import io.github.lecheeel.tortoise.ui.models.ModelSettingsViewModel
 import io.github.lecheeel.tortoise.ui.settings.SettingsViewModel
-import kotlinx.coroutines.launch
+import io.github.lecheeel.tortoise.ui.startup.PermissionSetupScreen
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private lateinit var permissionManager: PermissionManager
     private val shared: MainSharedViewModel by viewModels()
     private val settings: SettingsViewModel by viewModels()
     private val models: ModelSettingsViewModel by viewModels()
-    private val autoGrantPrefs by lazy {
-        getSharedPreferences("auto_grant_status", Context.MODE_PRIVATE)
-    }
+    private val setup: PermissionSetupViewModel by viewModels()
     private var startedForCurrentPermissions = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        permissionManager = PermissionManager(this)
+        permissionManager = PermissionManager(this, setup::refresh)
 
         setContent {
             TortoiseTheme {
-                TortoiseApp(shared, settings, models, permissionManager, ::updatePermissions)
+                val state by setup.state.collectAsStateWithLifecycle()
+                val preferences by settings.preferences.collectAsStateWithLifecycle()
+                val required = requiredPermissions(preferences)
+                if (state.canEnter(required)) {
+                    TortoiseApp(shared, settings, models, permissionManager, setup)
+                } else {
+                    PermissionSetupScreen(
+                        state = state,
+                        required = required,
+                        onConfigure = { setup.configureWithRoot(required) },
+                        onRequest = permissionManager::request,
+                        onRequestXiaomiSetting = permissionManager::requestXiaomiSetting,
+                        onComplete = { setup.complete(required) }
+                    )
+                }
             }
         }
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(shared.permissionState, settings.preferences) { state, preferences ->
-                    state?.isReadyForMonitoring(preferences.volumeInputMode, preferences.structuredFillMode) == true
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                combine(setup.state, settings.preferences) { state, preferences ->
+                    state.canEnter(requiredPermissions(preferences))
                 }.collect { ready ->
                     if (ready && !startedForCurrentPermissions) {
                         MonitorServiceCommands.startAutomatically(this@MainActivity)
@@ -52,25 +68,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        if (savedInstanceState == null) {
-            if (!autoGrantPrefs.getBoolean(KEY_AUTO_GRANTED, false)) {
-                permissionManager.autoGrantAllPermissionsWithRoot {
-                    autoGrantPrefs.edit().putBoolean(KEY_AUTO_GRANTED, true).apply()
-                    if (!isDestroyed) permissionManager.refreshState(::updatePermissions)
-                }
-            }
-            permissionManager.ensureCriticalPermissions(::updatePermissions)
-        }
     }
 
     override fun onResume() {
         super.onResume()
-        permissionManager.refreshState(::updatePermissions)
+        setup.onResume(requiredPermissions(settings.preferences.value))
     }
 
-    private fun updatePermissions(state: PermissionState) = shared.updatePermissionState(state)
-
-    private companion object {
-        const val KEY_AUTO_GRANTED = "has_auto_granted"
-    }
+    private fun requiredPermissions(preferences: UserPreferences) =
+        PermissionSetup.requiredPermissions(preferences.volumeInputMode, preferences.structuredFillMode)
 }

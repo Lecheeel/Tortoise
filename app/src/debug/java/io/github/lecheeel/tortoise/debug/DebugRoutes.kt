@@ -11,6 +11,7 @@ import io.github.lecheeel.tortoise.ai.model.ProviderException
 import io.github.lecheeel.tortoise.ai.model.ProviderFailure
 import io.github.lecheeel.tortoise.ai.model.ProviderId
 import io.github.lecheeel.tortoise.permission.PermissionChecker
+import io.github.lecheeel.tortoise.permission.PermissionSetup
 import io.github.lecheeel.tortoise.accessibility.VolumeKeyAccessibilityService
 import io.github.lecheeel.tortoise.data.results.LatestResultRepository
 import io.github.lecheeel.tortoise.data.questions.QuestionBridgeStore
@@ -90,10 +91,12 @@ internal class DebugRoutes(private val context: Context) {
         put("monitor", monitorState())
         put("results", results())
         putJsonObject("permissions") {
-            put("runtimeGranted", PermissionChecker.areRuntimePermissionsGranted(context))
+            put("runtimeGranted", PermissionChecker.areNotificationsGranted(context))
+            put("setupCompleted", PermissionSetup.isCompleted(context))
             put("accessibilityEnabled", PermissionChecker.isAccessibilityServiceEnabled(context))
             put("allFilesAccess", PermissionChecker.isManageExternalStorageGranted())
             put("batteryOptimizationIgnored", PermissionChecker.isBatteryOptimizationIgnored(context))
+            put("backgroundRestricted", PermissionChecker.isBackgroundRestricted(context))
         }
     }
 

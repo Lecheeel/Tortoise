@@ -14,7 +14,6 @@ import androidx.core.app.ServiceCompat
 import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
 import io.github.lecheeel.tortoise.data.settings.VolumeShortcutAction
 import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
-import io.github.lecheeel.tortoise.permission.MonitorPermissionInitializer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,8 +65,6 @@ class VolumeKeyMonitorService : Service() {
             serviceScope.launch {
                 inputPreferences?.preferences?.map { it.volumeInputMode }?.distinctUntilChanged()?.collect(::configureVolumeInput)
             }
-            val inputMode = inputPreferences?.preferences?.value?.volumeInputMode ?: VolumeInputMode.ROOT
-            MonitorPermissionInitializer(applicationContext, inputMode).start()
             runningState.value = true
             instance = this
             Log.i(TAG, "Service initialized successfully")

@@ -13,6 +13,7 @@ import io.github.lecheeel.tortoise.data.settings.UserPreferencesRepository
 import io.github.lecheeel.tortoise.data.settings.VolumeShortcutAction
 import io.github.lecheeel.tortoise.service.MonitorServiceCommands
 import io.github.lecheeel.tortoise.data.settings.VolumeInputMode
+import io.github.lecheeel.tortoise.permission.PermissionSetup
 import io.github.lecheeel.tortoise.service.RootVolumeKeyMonitor
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.jvm.Volatile
@@ -86,8 +87,7 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
      */
     private fun ensureMonitorServiceRunning() {
         try {
-            MonitorServiceCommands.startAutomatically(this)
-            Log.d(TAG, "Monitor service start requested")
+            if (MonitorServiceCommands.startAutomatically(this)) Log.d(TAG, "Monitor service start requested")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start monitor service", e)
         }
@@ -209,6 +209,7 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
     }
 
     private fun canFilter(): Boolean = isServiceReady &&
+        PermissionSetup.isCompleted(this) &&
         !MonitorServiceCommands.isPaused(this) &&
         !getSystemService(KeyguardManager::class.java).isKeyguardLocked &&
         userPreferencesRepository.preferences.value.volumeInputMode != VolumeInputMode.XPOSED

@@ -1,10 +1,9 @@
 package io.github.lecheeel.tortoise.permission
 
+import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
-import androidx.core.content.ContextCompat
 import io.github.lecheeel.tortoise.root.RootPermissionHelper
 
 /** Performs the blocking Root permission grants on a worker thread. */
@@ -12,28 +11,23 @@ internal class RootPermissionGrantManager(context: Context) {
     private val appContext = context.applicationContext
     private val root = RootPermissionHelper(appContext)
 
-    fun grantMissingPermissions(): Boolean {
-        var allSuccess = true
-        for (permission in PermissionChecker.getRequiredRuntimePermissions()) {
-            if (ContextCompat.checkSelfPermission(appContext, permission) != PackageManager.PERMISSION_GRANTED &&
-                !root.grantPermission(permission)
-            ) {
-                allSuccess = false
-                Log.w(TAG, "Failed to grant runtime permission: $permission")
+    fun grantMissingPermissions(required: List<SetupPermission>) {
+        val state = PermissionChecker.readState(appContext, hasRoot = true)
+        for (permission in required.filterNot { it.isGranted(state) }) {
+            val attempted = when (permission) {
+                SetupPermission.ROOT -> true
+                SetupPermission.NOTIFICATIONS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    root.grantPermission(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    false
+                }
+                SetupPermission.ACCESSIBILITY -> root.enableAccessibilityService()
+                SetupPermission.STORAGE -> root.grantManageExternalStorage()
+                SetupPermission.BATTERY_EXEMPTION -> root.disableBatteryOptimization()
+                SetupPermission.BACKGROUND -> root.allowBackgroundActivity()
             }
+            if (!attempted) Log.w(TAG, "Permission requires manual attention: $permission")
         }
-        if (!PermissionChecker.isAccessibilityServiceEnabled(appContext) && !root.enableAccessibilityService()) {
-            allSuccess = false
-        }
-        if (!PermissionChecker.isBatteryOptimizationIgnored(appContext) && !root.disableBatteryOptimization()) {
-            allSuccess = false
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            !PermissionChecker.isManageExternalStorageGranted() && !root.grantManageExternalStorage()
-        ) {
-            allSuccess = false
-        }
-        return allSuccess
     }
 
     private companion object {

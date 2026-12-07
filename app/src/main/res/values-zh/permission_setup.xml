@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="permission_setup_title">设置 Tortoise</string>
+    <string name="permission_setup_intro">完成授权，即可使用音量键快捷操作和后台监听。</string>
+    <string name="permission_setup_ready">权限已就绪</string>
+    <string name="permission_setup_ready_hint">所需权限已全部授予。</string>
+    <plurals name="permission_setup_progress">
+        <item quantity="other">已就绪 %1$d / %2$d 项</item>
+    </plurals>
+    <string name="permission_setup_current">当前步骤</string>
+    <string name="permission_setup_pending">待授权</string>
+    <string name="permission_setup_root_hint">在 Root 管理器中允许 Tortoise，应用会接着批量配置权限。</string>
+    <string name="permission_setup_root_denied">请先在 Root 管理器中允许 Tortoise，再回来检查。</string>
+    <string name="permission_setup_auto_hint">使用已授予的 Root 权限批量配置。</string>
+    <string name="permission_setup_notifications_hint">允许显示通知，以便查看后台监听是否在运行。</string>
+    <string name="permission_setup_accessibility_hint">在无障碍设置中找到 Tortoise，并开启服务。</string>
+    <string name="permission_setup_storage_hint">允许在共享存储中保存和打开截图。</string>
+    <string name="permission_setup_battery_hint">允许 Tortoise 忽略 Android 电池优化。</string>
+    <string name="permission_setup_background_hint">在应用信息中打开电池设置，选择「无限制」或允许后台运行。</string>
+    <string name="permission_setup_check_root">检查并授权 Root</string>
+    <string name="permission_setup_retry_root">重新检查 Root</string>
+    <string name="permission_setup_auto">自动配置权限</string>
+    <string name="permission_setup_configuring">正在配置权限…</string>
+    <string name="permission_setup_checking">正在核验权限…</string>
+    <string name="permission_setup_allow_notifications">设置通知权限</string>
+    <string name="permission_setup_open_accessibility">打开无障碍设置</string>
+    <string name="permission_setup_open_storage">打开文件访问设置</string>
+    <string name="permission_setup_request_battery_exemption">申请电池优化豁免</string>
+    <string name="permission_setup_open_background">打开应用电池设置</string>
+    <string name="permission_setup_xiaomi_title">后台设置</string>
+    <string name="permission_setup_xiaomi_hint">将「省电策略」设为「无限制」，并按需允许后台自启动。</string>
+    <string name="permission_setup_xiaomi_battery">省电策略</string>
+    <string name="permission_setup_xiaomi_autostart">后台自启动</string>
+    <string name="permission_setup_settings_unavailable">请在 Android 系统设置中开启此权限，再返回 Tortoise。</string>
+    <string name="permission_setup_enter">进入 Tortoise</string>
+</resources>

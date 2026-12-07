@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="permission_setup_title">Set up Tortoise</string>
+    <string name="permission_setup_intro">Enable the access needed for shortcuts and background monitoring.</string>
+    <string name="permission_setup_ready">You’re ready to go</string>
+    <string name="permission_setup_ready_hint">All required permissions are granted.</string>
+    <plurals name="permission_setup_progress">
+        <item quantity="one">%1$d of %2$d permission ready</item>
+        <item quantity="other">%1$d of %2$d permissions ready</item>
+    </plurals>
+    <string name="permission_setup_current">Current step</string>
+    <string name="permission_setup_pending">Pending</string>
+    <string name="permission_setup_root_hint">Approve Tortoise in your root manager. Tortoise will set up the remaining permissions it can.</string>
+    <string name="permission_setup_root_denied">Allow Tortoise in your root manager, then try again.</string>
+    <string name="permission_setup_auto_hint">Use Root to set up the remaining permissions.</string>
+    <string name="permission_setup_notifications_hint">Allow Tortoise notifications to see when monitoring is running.</string>
+    <string name="permission_setup_accessibility_hint">Select Tortoise in Accessibility settings and turn on its service.</string>
+    <string name="permission_setup_storage_hint">Allow access to save and open screenshots in shared storage.</string>
+    <string name="permission_setup_battery_hint">Exempt Tortoise from Android’s battery optimization.</string>
+    <string name="permission_setup_background_hint">In Tortoise’s app info, open Battery and allow unrestricted background use.</string>
+    <string name="permission_setup_check_root">Check and authorize Root</string>
+    <string name="permission_setup_retry_root">Check Root again</string>
+    <string name="permission_setup_auto">Configure automatically</string>
+    <string name="permission_setup_configuring">Configuring permissions…</string>
+    <string name="permission_setup_checking">Verifying permissions…</string>
+    <string name="permission_setup_allow_notifications">Set up notifications</string>
+    <string name="permission_setup_open_accessibility">Open Accessibility settings</string>
+    <string name="permission_setup_open_storage">Open file access settings</string>
+    <string name="permission_setup_request_battery_exemption">Request battery exemption</string>
+    <string name="permission_setup_open_background">Open app battery settings</string>
+    <string name="permission_setup_xiaomi_title">Xiaomi background settings</string>
+    <string name="permission_setup_xiaomi_hint">Select No restrictions for Tortoise and allow autostart if needed.</string>
+    <string name="permission_setup_xiaomi_battery">Battery saver</string>
+    <string name="permission_setup_xiaomi_autostart">Background autostart</string>
+    <string name="permission_setup_settings_unavailable">Open this permission from Android Settings, then return to Tortoise.</string>
+    <string name="permission_setup_enter">Enter Tortoise</string>
+</resources>

@@ -2,8 +2,10 @@ package io.github.lecheeel.tortoise.root
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
+import androidx.core.content.getSystemService
 import io.github.lecheeel.tortoise.accessibility.VolumeKeyAccessibilityService
 
 /**
@@ -104,6 +106,12 @@ class RootPermissionHelper(private val context: Context) {
         }
 
         return success
+    }
+
+    /** Clears the Android background AppOp for Tortoise in the system user. */
+    fun allowBackgroundActivity(): Boolean {
+        if (context.getSystemService<UserManager>()?.isSystemUser != true) return false
+        return executeRootCommand("cmd appops set --user 0 ${context.packageName} RUN_ANY_IN_BACKGROUND allow")
     }
 
     /**

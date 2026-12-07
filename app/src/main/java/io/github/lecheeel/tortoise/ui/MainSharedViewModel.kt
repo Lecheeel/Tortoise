@@ -3,16 +3,11 @@ package io.github.lecheeel.tortoise.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import io.github.lecheeel.tortoise.data.results.LatestResultRepository
-import io.github.lecheeel.tortoise.permission.PermissionState
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Owns permission and result state shared by the Compose screens.
+ * Owns result state shared by the Compose screens.
  *
  * Provides centralized state management for:
- * - Permission state
  * - Latest AI result
  * - Latest error
  * - Result history
@@ -23,10 +18,6 @@ class MainSharedViewModel(application: Application) : AndroidViewModel(applicati
     /** Repository for AI results */
     private val latestResultRepository = LatestResultRepository(application)
 
-    /** Permission state managed by MainActivity */
-    private val _permissionState = MutableStateFlow<PermissionState?>(null)
-    val permissionState: StateFlow<PermissionState?> = _permissionState.asStateFlow()
-
     /** Latest AI result from repository */
     val latestResult = latestResultRepository.latestResult
 
@@ -35,17 +26,6 @@ class MainSharedViewModel(application: Application) : AndroidViewModel(applicati
 
     /** Result history from repository */
     val resultHistory = latestResultRepository.history
-
-    /**
-     * Updates the permission state.
-     *
-     * Called by MainActivity when permissions change.
-     *
-     * @param state The new permission state
-     */
-    fun updatePermissionState(state: PermissionState) {
-        _permissionState.value = state
-    }
 
     /**
      * Clears the latest result and error.

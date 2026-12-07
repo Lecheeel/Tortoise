@@ -5,6 +5,7 @@ import android.content.Intent
 import android.util.Log
 import androidx.core.content.ContextCompat
 import io.github.lecheeel.tortoise.data.settings.VolumeShortcutAction
+import io.github.lecheeel.tortoise.permission.PermissionSetup
 
 /** Sends commands to the foreground service from app and Android entry points. */
 internal object MonitorServiceCommands {
@@ -79,7 +80,7 @@ internal object MonitorServiceCommands {
         resume: Boolean = false,
         addExtras: Intent.() -> Unit = {}
     ): Boolean {
-        if (!resume && isPaused(context)) return false
+        if (!PermissionSetup.isCompleted(context) || (!resume && isPaused(context))) return false
         return try {
             val intent = Intent(context, VolumeKeyMonitorService::class.java).apply {
                 action = command
