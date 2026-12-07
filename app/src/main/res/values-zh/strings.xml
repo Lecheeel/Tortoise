@@ -22,8 +22,8 @@
     <string name="notification_ai_empty_answer_text">未能识别到有效答案</string>
     <string name="notification_channel_monitor_description">保持后台音量键快捷操作可用</string>
     <string name="notification_channel_monitor_name">音量监听</string>
-    <string name="notification_monitor_text">音量键快捷操作已启用</string>
-    <string name="notification_monitor_title">音量键监听</string>
+    <string name="notification_monitor_text">保活</string>
+    <string name="notification_monitor_title">Tortoise</string>
     <string name="settings_category_about_title">关于</string>
     <string name="settings_category_knowledge_desc">管理参考图片、TXT 和 PDF</string>
     <string name="settings_category_knowledge_title">知识库</string>
